@@ -43,7 +43,7 @@ export default function Navbar({ isMuted, toggleAudio }) {
     { name: 'Ceremonies', href: '#events' },
     { name: 'Our Story', href: '#story' },
     { name: 'Live Stream 🔴', href: '#live' },
-    { name: 'Gallery', href: '#gallery' },
+    { name: 'Videos & Gallery', href: '#gallery' },
   ];
 
   const isBlue = headerTheme === 'blue';

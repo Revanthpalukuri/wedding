@@ -183,7 +183,7 @@ export default function App() {
           
           {/* Below-the-fold sections */}
           <LiveStream />
-          <Gallery />
+          <Gallery onPlayVideo={() => setIsMuted(true)} />
           <JoinUsInstagram />
           <CountingDaysMagic />
         </main>

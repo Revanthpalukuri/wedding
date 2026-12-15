@@ -14,7 +14,7 @@ export function getYouTubeId(urlOrId) {
   if (/^[a-zA-Z0-9_-]{11}$/.test(str)) {
     return str;
   }
-  const match = str.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=|live\/))([\w-]{11})/i);
+  const match = str.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=|live\/|shorts\/))([\w-]{11})/i);
   return match ? match[1] : str;
 }
 
@@ -103,6 +103,35 @@ export const weddingConfig = {
   isPreWeddingVideoAvailable: Boolean(configData.isPreWeddingVideoAvailable),
   liveWeddingStreamUrl: configData.liveWeddingStreamUrl || 'https://www.youtube.com/watch?v=jfKfPfyJRdk',
   preWeddingVideoUrl: configData.preWeddingVideoUrl || 'https://www.youtube.com/watch?v=tVT4vd4Mj1Q',
+  videos: {
+    saveTheDate: {
+      badge: 'Save The Date',
+      title: 'Save The Date Film',
+      subtitle: 'Mark Your Calendars • 19 December 2026',
+      description: 'With joyous hearts, we invite you to save our auspicious date as we begin our sacred journey together.',
+      isAvailable: false,
+      url: '',
+      ...(configData.videos?.saveTheDate || {}),
+    },
+    preWedding1: {
+      badge: 'Pre-Wedding • Chapter I',
+      title: 'Pre-Wedding Film — Part I',
+      subtitle: 'Love in Every Glance ✨',
+      description: 'Relive the candid laughter, serene strolls, and timeless romance captured in our first pre-wedding story.',
+      isAvailable: Boolean(configData.isPreWeddingVideoAvailable),
+      url: configData.preWeddingVideoUrl || '',
+      ...(configData.videos?.preWedding1 || {}),
+    },
+    preWedding2: {
+      badge: 'Pre-Wedding • Chapter II',
+      title: 'Pre-Wedding Film — Part II',
+      subtitle: 'A Tale of Forever 🌸',
+      description: 'Our second pre-wedding chapter celebrating togetherness, soulful music, and memories crafted for eternity.',
+      isAvailable: false,
+      url: '',
+      ...(configData.videos?.preWedding2 || {}),
+    },
+  },
   backgroundMusicUrl: configData.backgroundMusicUrl || 'https://www.youtube.com/watch?v=m-RiOAOfCGs',
 };
 

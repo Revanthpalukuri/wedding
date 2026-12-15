@@ -247,5 +247,35 @@
   animation: soundwave 1.0s ease-in-out 0.15s infinite alternate;
 }
 
+/* Royal Maroon Panel & Antique Gold Theme Surfaces */
+.royal-maroon-panel {
+  background: radial-gradient(circle at top center, rgba(78, 8, 18, 0.94) 0%, rgba(43, 4, 6, 0.97) 65%, rgba(28, 2, 4, 0.99) 100%);
+  box-shadow: 0 22px 55px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 215, 0, 0.22);
+}
+
+.mandap-arch-border {
+  position: relative;
+}
+
+.mandap-arch-border::after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  border-radius: 20px;
+  pointer-events: none;
+}
+
+.royal-gold-button {
+  background: linear-gradient(135deg, #FFF1B8 0%, #E5B942 48%, #B8860B 100%);
+  color: #2A0305;
+  border: 1px solid rgba(255, 248, 231, 0.55);
+}
+
+.royal-gold-button:hover {
+  background: linear-gradient(135deg, #FFF7D6 0%, #FFD700 50%, #D4AF37 100%);
+  box-shadow: 0 10px 28px rgba(255, 215, 0, 0.38);
+}
+
 
 

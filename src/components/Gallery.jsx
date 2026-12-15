@@ -1,8 +1,12 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Maximize2, X, ChevronLeft, ChevronRight, Video, Camera, Sparkles } from 'lucide-react';
-import { weddingConfig, getYouTubeEmbedUrl } from '../utils/config';
+import { ChevronLeft, ChevronRight, Camera, Film } from 'lucide-react';
+import { weddingConfig } from '../utils/config';
 import { triggerHaptic } from '../utils/haptics';
+import WeddingVideoCard from './WeddingVideoCard';
+import galleryTempleBg from '../images/gallery/gallery_temple_bg.webp';
+import videoStageBackdrop from '../images/gallery/video_stage_backdrop.webp';
+import damaskPattern from '../images/gallery/damask_pattern.webp';
 
 // Dynamically load all images placed in src/images/pre_wedding/
 const preWeddingImagesMap = import.meta.glob('../images/pre_wedding/*.{jpg,jpeg,png,webp,avif,JPG,JPEG,PNG,WEBP}', { eager: true, import: 'default' });
@@ -22,7 +26,7 @@ const preWeddingPhotos = Object.values(preWeddingImagesMap).map((url, idx) => {
   };
 });
 
-export default function Gallery() {
+export default function Gallery({ onPlayVideo }) {
   const [activeImageIndex, setActiveImageIndex] = useState(null);
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
@@ -139,115 +143,126 @@ export default function Gallery() {
     touchEndXRef.current = null;
   };
 
+  const { saveTheDate, preWedding1, preWedding2 } = weddingConfig.videos;
+
   return (
-    <section id="gallery" className="py-24 px-4 sm:px-6 bg-[#2B0404] text-[#FFF8E7] relative overflow-hidden">
-      <div className="max-w-7xl mx-auto space-y-20">
+    <section
+      id="gallery"
+      className="py-20 sm:py-24 px-4 sm:px-6 bg-[#210202] text-[#FFF8E7] relative overflow-hidden"
+    >
+      {/* 1. Seamless Royal Maroon & Antique Gold Lotus Damask Background Texture */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 opacity-45 pointer-events-none"
+        style={{
+          backgroundImage: `url(${damaskPattern})`,
+          backgroundRepeat: 'repeat',
+          backgroundSize: '340px auto',
+        }}
+      />
+
+      {/* Top & Bottom Seamless Velvet Fades matching adjacent sections */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-gradient-to-b from-[#210202] via-transparent to-[#210202] pointer-events-none"
+      />
+
+      {/* Atmospheric Royal Marigold Canopy Backdrop behind the top section header */}
+      <div aria-hidden="true" className="absolute top-0 inset-x-0 h-[440px] sm:h-[520px] pointer-events-none overflow-hidden">
+        <img
+          src={galleryTempleBg}
+          alt=""
+          loading="lazy"
+          className="w-full h-full object-cover object-top opacity-45"
+          draggable="false"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#210202]/75 via-[#210202]/55 to-[#210202]" />
+      </div>
+
+      {/* Subtle Warm Gold Ambient Glows */}
+      <div
+        aria-hidden="true"
+        className="absolute top-28 left-1/2 -translate-x-1/2 w-[520px] h-[260px] rounded-full bg-[#D4AF37]/12 blur-[110px] pointer-events-none"
+      />
+
+      <div className="max-w-7xl mx-auto space-y-16 sm:space-y-20 relative z-10">
         
         {/* Main Section Header */}
-        <div className="text-center max-w-2xl mx-auto">
+        <div id="videos" className="text-center max-w-3xl mx-auto pt-4">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.8 }}
           >
-            <span className="font-sans-clean text-xs uppercase tracking-[0.3em] text-[#FFD700] block mb-2 font-semibold">
-              Cherished Memories
+            <span className="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-[#3A0303]/90 border border-[#D4AF37]/60 font-sans-clean text-[10px] sm:text-xs uppercase tracking-[0.28em] text-[#FFD700] mb-3 font-semibold shadow-md">
+              <Film className="w-3.5 h-3.5 text-[#FFD700]" />
+              <span>Royal Cinema &amp; Cherished Memories</span>
             </span>
-            <h2 className="font-heading-devanagari text-4xl sm:text-6xl text-[#FFF8E7] font-bold">
-              Photo &amp; Video Gallery
+            <h2 className="font-heading-devanagari text-4xl sm:text-6xl text-[#FFF8E7] font-bold drop-shadow-[0_4px_14px_rgba(0,0,0,0.85)]">
+              Wedding Films &amp; Gallery
             </h2>
-            <div className="w-20 h-[2px] bg-gradient-to-r from-transparent via-[#D4AF37] to-transparent mx-auto my-6" />
-            <p className="font-serif italic text-lg text-[#FFD700]">
-              Relive our romantic pre-wedding story through video and photo memories.
+            <div className="my-5 flex items-center justify-center gap-3">
+              <span className="h-[1px] w-16 sm:w-24 bg-gradient-to-r from-transparent to-[#D4AF37]" />
+              <span className="text-[#FFD700] text-lg">🪷</span>
+              <span className="h-[1px] w-16 sm:w-24 bg-gradient-to-l from-transparent to-[#D4AF37]" />
+            </div>
+            <p className="font-serif italic text-base sm:text-lg text-[#FFD700] drop-shadow-sm max-w-xl mx-auto">
+              Experience our Save the Date announcement, two pre-wedding cinema chapters, and timeless photographic memories.
             </p>
           </motion.div>
         </div>
 
-        {/* SECTION 1: Pre-Wedding Video */}
-        <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.8 }}
-          className="royal-maroon-panel rounded-3xl p-6 sm:p-10 border-2 border-[#D4AF37]/50 shadow-2xl mandap-arch-border max-w-5xl mx-auto"
-        >
-          <div className="flex items-center gap-3 mb-6">
-            <div className="w-10 h-10 rounded-full bg-[#D4AF37]/20 border border-[#FFD700] flex items-center justify-center">
-              <Video className="w-5 h-5 text-[#FFD700]" />
-            </div>
-            <div>
-              <span className="font-sans-clean text-xs uppercase tracking-widest text-[#FFD700] font-bold block">
-                Featured Cinema
-              </span>
-              <h3 className="font-heading-devanagari text-3xl font-bold text-[#FFF8E7]">
-                Pre-Wedding Video
-              </h3>
+        {/* SECTION 1: All 3 Wedding Videos Displayed Separately */}
+        <div className="space-y-12 sm:space-y-14">
+          {/* 1A. Featured Film #1: Save The Date */}
+          <div className="max-w-5xl mx-auto">
+            <WeddingVideoCard
+              video={saveTheDate}
+              stageBg={videoStageBackdrop}
+              posterFallback={preWeddingPhotos[0]?.url || '/images/pre_wedding/prewedding_1.jpg'}
+              variant="featured"
+              onPlayVideo={onPlayVideo}
+              delay={0.05}
+            />
+          </div>
+
+          {/* Subheader introducing the 2 Pre-Wedding Films */}
+          <div className="text-center max-w-xl mx-auto pt-2">
+            <p className="font-sans-clean text-[10px] sm:text-xs uppercase tracking-[0.28em] text-[#FFD700]/90 font-bold">
+              Our Love Story in Motion
+            </p>
+            <h3 className="font-script-calligraphy text-4xl sm:text-5xl text-[#FFF8E7] mt-1 drop-shadow-md">
+              Pre-Wedding Cinema
+            </h3>
+            <div className="mt-3 flex items-center justify-center gap-3">
+              <span className="h-px w-12 bg-[#D4AF37]/45" />
+              <span className="text-[#FFD700] text-sm">✨</span>
+              <span className="h-px w-12 bg-[#D4AF37]/45" />
             </div>
           </div>
 
-          {/* YouTube Video Player / Coming Soon Placeholder */}
-          <div className="relative w-full aspect-video rounded-2xl overflow-hidden border-2 border-[#D4AF37] shadow-2xl bg-black">
-            {weddingConfig.isPreWeddingVideoAvailable ? (
-              <iframe
-                src={getYouTubeEmbedUrl(weddingConfig.preWeddingVideoUrl, 'autoplay=1&mute=1&enablejsapi=1')}
-                title="Pre-Wedding Video"
-                loading="lazy"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                allowFullScreen
-                className="w-full h-full border-0"
-              />
-            ) : (
-              <div className="relative w-full h-full flex flex-col items-center justify-center text-center p-4 sm:p-8 bg-gradient-to-b from-[#250306] via-[#38060c] to-[#160103] overflow-hidden select-none">
-                {/* Cinematic background with romantic couple photo */}
-                <img
-                  src="/images/pre_wedding/prewedding_4.jpg"
-                  alt="Vivek & Varshini Pre-Wedding Cinema"
-                  className="absolute inset-0 w-full h-full object-cover opacity-25 filter blur-[1px] pointer-events-none scale-105"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-black/70 pointer-events-none" />
+          {/* 1B. Two Pre-Wedding Films Shown Separately Side-by-Side */}
+          <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8 sm:gap-10">
+            <WeddingVideoCard
+              video={preWedding1}
+              stageBg={galleryTempleBg}
+              posterFallback={preWeddingPhotos[3]?.url || '/images/pre_wedding/prewedding_4.jpg'}
+              variant="prewedding"
+              onPlayVideo={onPlayVideo}
+              delay={0.1}
+            />
 
-                {/* Animated Gold Glowing Film Icon */}
-                <div className="relative z-10 w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-gradient-to-tr from-[#D4AF37] via-[#FFF8E7] to-[#AA771C] p-0.5 shadow-[0_0_30px_rgba(212,175,55,0.5)] mb-2 sm:mb-3 flex items-center justify-center">
-                  <div className="w-full h-full rounded-full bg-[#200305] flex items-center justify-center">
-                    <Video className="w-6 h-6 sm:w-8 sm:h-8 text-[#FFD700] drop-shadow-md" />
-                  </div>
-                </div>
-
-                {/* Status Pill */}
-                <div className="relative z-10 inline-flex items-center gap-1.5 px-3 py-0.5 sm:py-1 rounded-full bg-[#D4AF37]/15 border border-[#FFD700]/50 mb-1.5 sm:mb-2">
-                  <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-300" />
-                  <span className="font-sans-clean font-bold text-[10px] sm:text-xs uppercase tracking-widest text-[#FFD700]">
-                    Cinematic Teaser Coming Soon
-                  </span>
-                </div>
-
-                {/* Title */}
-                <h4 className="relative z-10 font-heading-devanagari text-lg sm:text-2xl md:text-3xl font-bold text-[#FFF8E7] drop-shadow-md">
-                  Vivek &amp; Varshini
-                </h4>
-                <p className="relative z-10 font-script-calligraphy text-xl sm:text-2xl md:text-3xl text-[#FFD700] drop-shadow-sm mt-0.5">
-                  A Tale of Forever
-                </p>
-
-                {/* Description */}
-                <p className="relative z-10 text-[10px] sm:text-xs md:text-sm font-serif italic text-stone-200/90 max-w-md sm:max-w-lg mt-1 sm:mt-2 px-4 leading-relaxed">
-                  Our official pre-wedding cinematic film is currently being crafted with love. The premiere video will be released right here soon!
-                </p>
-
-                {/* Romantic Tag */}
-                <div className="relative z-10 mt-2 sm:mt-3 inline-flex items-center gap-2 text-[10px] sm:text-xs font-sans-clean font-semibold text-amber-300/80">
-                  <span>🌸 Stay Tuned for the Magic 🌸</span>
-                </div>
-              </div>
-            )}
+            <WeddingVideoCard
+              video={preWedding2}
+              stageBg={videoStageBackdrop}
+              posterFallback={preWeddingPhotos[1]?.url || '/images/pre_wedding/prewedding_2.jpg'}
+              variant="prewedding"
+              onPlayVideo={onPlayVideo}
+              delay={0.2}
+            />
           </div>
-          <p className="font-serif italic text-sm text-[#FFD700]/90 text-center mt-4">
-            {weddingConfig.isPreWeddingVideoAvailable
-              ? '🎬 Direct YouTube Teaser • Playing directly for your enjoyment'
-              : '🎬 Official Cinematic Premiere • Releasing soon for all our loved ones ✨'}
-          </p>
-        </motion.div>
+        </div>
 
         {/* SECTION 2: Animated Horizontal Moments of Love Carousel */}
         <div className="relative max-w-6xl mx-auto">

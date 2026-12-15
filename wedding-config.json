@@ -78,5 +78,31 @@
   "isPreWeddingVideoAvailable": true,
   "liveWeddingStreamUrl": "https://www.youtube.com/watch?v=jfKfPfyJRdk",
   "preWeddingVideoUrl": "https://youtu.be/gcNy9AVSm00?si=mE-BI34KOknRNvK2",
+  "videos": {
+    "saveTheDate": {
+      "badge": "Save The Date",
+      "title": "Save The Date Film",
+      "subtitle": "Mark Your Calendars • 18 December 2026",
+      "description": "With joyous hearts, we invite you to save our auspicious date as we begin our sacred journey together.",
+      "isAvailable": true,
+      "url": "https://youtu.be/gcNy9AVSm00?si=mE-BI34KOknRNvK2"
+    },
+    "preWedding1": {
+      "badge": "Pre-Wedding • Chapter I",
+      "title": "Pre-Wedding Film — Part I",
+      "subtitle": "Love in Every Glance ✨",
+      "description": "Relive the candid laughter, serene strolls, and timeless romance captured in our first pre-wedding story.",
+      "isAvailable": false,
+      "url": ""
+    },
+    "preWedding2": {
+      "badge": "Pre-Wedding • Chapter II",
+      "title": "Pre-Wedding Film — Part II",
+      "subtitle": "A Tale of Forever 🌸",
+      "description": "Our second pre-wedding chapter celebrating togetherness, soulful music, and memories crafted for eternity.",
+      "isAvailable": false,
+      "url": ""
+    }
+  },
   "backgroundMusicUrl": "https://www.youtube.com/watch?v=m-RiOAOfCGs"
 }
