@@ -3,7 +3,7 @@ import confetti from 'canvas-confetti';
 import { PartyPopper } from 'lucide-react';
 import { triggerHaptic } from '../utils/haptics';
 
-export default function FestivePopAnimation({ triggerOnOpen }) {
+export default function FestivePopAnimation({ triggerOnOpen, hideSnow = false }) {
   // Fire a multi-cannon festive pop blast
   const fireFestiveBlast = (withHaptic = true) => {
     if (withHaptic) {
@@ -57,8 +57,15 @@ export default function FestivePopAnimation({ triggerOnOpen }) {
     }
   }, [triggerOnOpen]);
 
-  // Periodic minimal pop every 15 seconds throughout the page
+  // Periodic minimal pop every 15 seconds throughout the page (paused while a video is playing)
   useEffect(() => {
+    if (hideSnow) {
+      try {
+        confetti.reset();
+      } catch (_) {}
+      return;
+    }
+
     const interval = setInterval(() => {
       confetti({
         particleCount: 25,
@@ -72,29 +79,31 @@ export default function FestivePopAnimation({ triggerOnOpen }) {
     }, 15000);
 
     return () => clearInterval(interval);
-  }, []);
+  }, [hideSnow]);
 
   return (
     <>
-      {/* Floating Ambient Falling Golden Petals / Confetti (GPU-accelerated) */}
-      <div className="fixed inset-0 pointer-events-none z-30 overflow-hidden transform-gpu">
-        {[...Array(16)].map((_, i) => (
-          <div
-            key={i}
-            className="absolute rounded-full opacity-60 animate-float-particle transform-gpu will-change-transform"
-            style={{
-              left: `${(i * 6.5) % 100}%`,
-              top: `-${(i * 10) % 20}%`,
-              width: `${(i % 3) * 3 + 4}px`,
-              height: `${(i % 3) * 4 + 5}px`,
-              backgroundColor: i % 2 === 0 ? '#FFD700' : '#FFA500',
-              boxShadow: '0 0 8px rgba(255, 215, 0, 0.8)',
-              animationDelay: `${i * 0.7}s`,
-              animationDuration: `${8 + (i % 5) * 2}s`,
-            }}
-          />
-        ))}
-      </div>
+      {/* Floating Ambient Falling Golden Petals / Snow (hidden while any wedding video is playing) */}
+      {!hideSnow && (
+        <div className="fixed inset-0 pointer-events-none z-30 overflow-hidden transform-gpu">
+          {[...Array(16)].map((_, i) => (
+            <div
+              key={i}
+              className="absolute rounded-full opacity-60 animate-float-particle transform-gpu will-change-transform"
+              style={{
+                left: `${(i * 6.5) % 100}%`,
+                top: `-${(i * 10) % 20}%`,
+                width: `${(i % 3) * 3 + 4}px`,
+                height: `${(i % 3) * 4 + 5}px`,
+                backgroundColor: i % 2 === 0 ? '#FFD700' : '#FFA500',
+                boxShadow: '0 0 8px rgba(255, 215, 0, 0.8)',
+                animationDelay: `${i * 0.7}s`,
+                animationDuration: `${8 + (i % 5) * 2}s`,
+              }}
+            />
+          ))}
+        </div>
+      )}
 
       {/* Interactive Compact Celebrate Pill Button */}
       <div className="fixed bottom-[3.6rem] right-4 sm:bottom-[4.2rem] sm:right-6 z-40 transform-gpu">

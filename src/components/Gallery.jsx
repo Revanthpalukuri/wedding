@@ -5,7 +5,6 @@ import { weddingConfig } from '../utils/config';
 import { triggerHaptic } from '../utils/haptics';
 import WeddingVideoCard from './WeddingVideoCard';
 import galleryTempleBg from '../images/gallery/gallery_temple_bg.webp';
-import videoStageBackdrop from '../images/gallery/video_stage_backdrop.webp';
 import damaskPattern from '../images/gallery/damask_pattern.webp';
 
 // Dynamically load all images placed in src/images/pre_wedding/
@@ -26,7 +25,7 @@ const preWeddingPhotos = Object.values(preWeddingImagesMap).map((url, idx) => {
   };
 });
 
-export default function Gallery({ onPlayVideo }) {
+export default function Gallery({ onVideoPlayChange }) {
   const [activeImageIndex, setActiveImageIndex] = useState(null);
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
@@ -150,7 +149,7 @@ export default function Gallery({ onPlayVideo }) {
       id="gallery"
       className="py-10 sm:py-16 px-3 sm:px-6 bg-[#210202] text-[#FFF8E7] relative overflow-hidden"
     >
-      {/* 1. Seamless Royal Maroon & Antique Gold Lotus Damask Background Texture */}
+      {/* Seamless Royal Maroon & Antique Gold Lotus Damask Background for the Whole Section */}
       <div
         aria-hidden="true"
         className="absolute inset-0 opacity-45 pointer-events-none"
@@ -167,19 +166,19 @@ export default function Gallery({ onPlayVideo }) {
         className="absolute inset-0 bg-gradient-to-b from-[#210202] via-transparent to-[#210202] pointer-events-none"
       />
 
-      {/* Atmospheric Royal Marigold Canopy Backdrop behind the top section header */}
+      {/* Atmospheric Royal Marigold Canopy Backdrop behind top section header */}
       <div aria-hidden="true" className="absolute top-0 inset-x-0 h-[260px] sm:h-[420px] pointer-events-none overflow-hidden">
         <img
           src={galleryTempleBg}
           alt=""
           loading="lazy"
-          className="w-full h-full object-cover object-top opacity-40"
+          className="w-full h-full object-cover object-top opacity-45"
           draggable="false"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-[#210202]/75 via-[#210202]/55 to-[#210202]" />
       </div>
 
-      {/* Subtle Warm Gold Ambient Glows */}
+      {/* Subtle Warm Gold Ambient Glow */}
       <div
         aria-hidden="true"
         className="absolute top-20 left-1/2 -translate-x-1/2 w-[320px] sm:w-[520px] h-[160px] sm:h-[260px] rounded-full bg-[#D4AF37]/12 blur-[90px] sm:blur-[110px] pointer-events-none"
@@ -187,19 +186,19 @@ export default function Gallery({ onPlayVideo }) {
 
       <div className="max-w-7xl mx-auto space-y-10 sm:space-y-16 relative z-10">
         
-        {/* Main Section Header — sized proportionately for mobile */}
-        <div id="videos" className="text-center max-w-2xl mx-auto pt-1 sm:pt-3">
+        {/* Main Section Header — simple clean layout, no background image */}
+        <div id="videos" className="text-center max-w-2xl mx-auto pt-1 sm:pt-2">
           <motion.div
             initial={{ opacity: 0, y: 16 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.7 }}
           >
-            <span className="inline-flex items-center gap-1.5 px-3 py-0.5 sm:px-4 sm:py-1 rounded-full bg-[#3A0303]/90 border border-[#D4AF37]/60 font-sans-clean text-[8.5px] sm:text-xs uppercase tracking-[0.24em] text-[#FFD700] mb-2 font-semibold shadow-md">
+            <span className="inline-flex items-center gap-1.5 px-3 py-0.5 sm:px-4 sm:py-1 rounded-full bg-[#3A0303] border border-[#D4AF37]/60 font-sans-clean text-[8.5px] sm:text-xs uppercase tracking-[0.24em] text-[#FFD700] mb-2 font-semibold shadow-sm">
               <Film className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#FFD700]" />
-              <span>Royal Cinema &amp; Memories</span>
+              <span>Wedding Films &amp; Memories</span>
             </span>
-            <h2 className="font-heading-devanagari text-2xl sm:text-4xl md:text-5xl text-[#FFF8E7] font-bold drop-shadow-[0_3px_10px_rgba(0,0,0,0.85)]">
+            <h2 className="font-heading-devanagari text-2xl sm:text-4xl md:text-5xl text-[#FFF8E7] font-bold">
               Wedding Films &amp; Gallery
             </h2>
             <div className="my-2.5 sm:my-4 flex items-center justify-center gap-2.5 sm:gap-3">
@@ -207,22 +206,22 @@ export default function Gallery({ onPlayVideo }) {
               <span className="text-[#FFD700] text-sm sm:text-lg">🪷</span>
               <span className="h-[1px] w-12 sm:w-20 bg-gradient-to-l from-transparent to-[#D4AF37]" />
             </div>
-            <p className="font-serif italic text-[11px] sm:text-sm md:text-base text-[#FFD700] drop-shadow-sm max-w-sm sm:max-w-xl mx-auto px-2">
-              Watch our Save the Date announcement, two pre-wedding cinema chapters, and timeless photo memories.
+            <p className="font-serif italic text-[11px] sm:text-sm md:text-base text-[#FFD700] max-w-sm sm:max-w-xl mx-auto px-2">
+              Tap any video below to watch our Save the Date film and pre-wedding memories.
             </p>
           </motion.div>
         </div>
 
         {/* SECTION 1: All 3 Wedding Videos Displayed Separately */}
-        <div className="space-y-7 sm:space-y-12">
+        <div className="space-y-7 sm:space-y-10">
           {/* 1A. Featured Film #1: Save The Date */}
           <div className="max-w-4xl mx-auto">
             <WeddingVideoCard
+              videoKey="saveTheDate"
               video={saveTheDate}
-              stageBg={videoStageBackdrop}
               posterFallback={preWeddingPhotos[0]?.url || '/images/pre_wedding/prewedding_1.jpg'}
               variant="featured"
-              onPlayVideo={onPlayVideo}
+              onVideoPlayChange={onVideoPlayChange}
               delay={0.05}
             />
           </div>
@@ -245,20 +244,20 @@ export default function Gallery({ onPlayVideo }) {
           {/* 1B. Two Pre-Wedding Films Shown Separately */}
           <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8">
             <WeddingVideoCard
+              videoKey="preWedding1"
               video={preWedding1}
-              stageBg={videoStageBackdrop}
               posterFallback={preWeddingPhotos[3]?.url || '/images/pre_wedding/prewedding_4.jpg'}
               variant="prewedding"
-              onPlayVideo={onPlayVideo}
+              onVideoPlayChange={onVideoPlayChange}
               delay={0.1}
             />
 
             <WeddingVideoCard
+              videoKey="preWedding2"
               video={preWedding2}
-              stageBg={videoStageBackdrop}
               posterFallback={preWeddingPhotos[1]?.url || '/images/pre_wedding/prewedding_2.jpg'}
               variant="prewedding"
-              onPlayVideo={onPlayVideo}
+              onVideoPlayChange={onVideoPlayChange}
               delay={0.15}
             />
           </div>

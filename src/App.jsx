@@ -21,6 +21,19 @@ export default function App() {
   const [isMuted, setIsMuted] = useState(true);
   const [isOpened, setIsOpened] = useState(false);
   const [triggerPop, setTriggerPop] = useState(0);
+  const [playingVideos, setPlayingVideos] = useState({});
+
+  const isVideoPlaying = Object.values(playingVideos).some(Boolean);
+
+  const handleVideoPlayChange = (videoKey, playing) => {
+    if (playing) {
+      setIsMuted(true);
+    }
+    setPlayingVideos((prev) => ({
+      ...prev,
+      [videoKey]: playing,
+    }));
+  };
 
   // Clear any past session storage so Envelope page always appears on fresh load
   useEffect(() => {
@@ -165,7 +178,7 @@ export default function App() {
       {/* Main Website Invitation Content - Pre-mounted so images & components load instantly */}
       <div className={isOpened ? 'opacity-100 transition-opacity duration-500' : 'opacity-0 pointer-events-none'}>
         {/* Festive Party Pop Cannon & Ambient Floating Sparkles */}
-        <FestivePopAnimation triggerOnOpen={triggerPop} />
+        <FestivePopAnimation triggerOnOpen={triggerPop} hideSnow={isVideoPlaying} />
 
         {/* Dynamic Falling Blessing Shower (Flowers, Hearts & Akshatalu) */}
         <BlessingShower />
@@ -183,7 +196,7 @@ export default function App() {
           
           {/* Below-the-fold sections */}
           <LiveStream />
-          <Gallery onPlayVideo={() => setIsMuted(true)} />
+          <Gallery onVideoPlayChange={handleVideoPlayChange} />
           <JoinUsInstagram />
           <CountingDaysMagic />
         </main>
