@@ -14,9 +14,9 @@ import { getYouTubeId, getYouTubeWatchUrl, getYouTubeEmbedUrl } from '../utils/c
 import { triggerHaptic } from '../utils/haptics';
 
 /**
- * Reusable Royal Mandap Cinema Showcase Card.
- * Displays an individual wedding film (Save the Date or Pre-Wedding chapter)
- * framed inside a dedicated South Indian royal temple backdrop with interactive playback.
+ * Compact Royal Mandap Cinema Showcase Card.
+ * Keeps an exact 16:9 uncropped temple stage frame on both mobile and desktop,
+ * matching the proportional scale and typography of LiveStream & other sections.
  */
 export default function WeddingVideoCard({
   video,
@@ -69,73 +69,48 @@ export default function WeddingVideoCard({
 
   return (
     <motion.article
-      initial={{ opacity: 0, y: 28 }}
+      initial={{ opacity: 0, y: 20 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: '-40px' }}
-      transition={{ duration: 0.75, delay }}
-      className="relative rounded-[28px] sm:rounded-[32px] overflow-hidden border-2 border-[#D4AF37]/75 shadow-[0_24px_65px_rgba(0,0,0,0.88),0_0_28px_rgba(212,175,55,0.16)] bg-[#1A0203] flex flex-col justify-between group"
+      viewport={{ once: true, margin: '-30px' }}
+      transition={{ duration: 0.65, delay }}
+      className="w-full flex flex-col"
     >
-      {/* Dedicated Royal Temple Cinema Stage Background Artwork */}
-      <img
-        src={stageBg}
-        alt=""
-        aria-hidden="true"
-        loading="lazy"
-        className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none transition-transform duration-1000 group-hover:scale-[1.02]"
-        draggable="false"
-      />
-
-      {/* Atmospheric Royal Maroon Gradient Scrim so pillars, drapes, garlands & diyas glow cleanly */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-b from-[#160102]/80 via-[#220305]/35 to-[#120102]/92 pointer-events-none"
-      />
-
-      {/* Subtle Inner Antique Gold Hairline Border */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-2 sm:inset-2.5 rounded-[22px] sm:rounded-[24px] border border-[#FFD700]/25 pointer-events-none z-10"
-      />
-
-      {/* Top Cinema Stage Header */}
-      <div
-        className={`relative z-20 flex flex-col items-center text-center ${
-          isFeatured
-            ? 'px-5 sm:px-10 pt-6 sm:pt-8 pb-4 sm:pb-5'
-            : 'px-4 sm:px-7 pt-5 sm:pt-7 pb-3 sm:pb-4'
-        }`}
-      >
-        <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#3A0303]/90 border border-[#FFD700]/65 shadow-[0_4px_16px_rgba(0,0,0,0.65)] backdrop-blur-xs mb-2.5">
-          <HeaderIcon className="w-3.5 h-3.5 text-[#FFD700]" />
-          <span className="font-sans-clean text-[10px] sm:text-xs uppercase tracking-[0.22em] text-[#FFD700] font-bold">
+      {/* Compact Royal Header Pill & Title Strip matching site mobile scale */}
+      <div className="mb-2 sm:mb-3 flex flex-col items-center text-center px-2">
+        <div className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 rounded-full bg-[#3A0303]/90 border border-[#FFD700]/60 shadow-sm mb-1 sm:mb-1.5">
+          <HeaderIcon className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-[#FFD700]" />
+          <span className="font-sans-clean text-[8px] sm:text-[10px] uppercase tracking-[0.2em] text-[#FFD700] font-bold">
             {video.badge}
           </span>
         </div>
 
         <h3
-          className={`font-heading-devanagari font-bold text-[#FFF8E7] drop-shadow-[0_3px_10px_rgba(0,0,0,0.85)] leading-tight ${
-            isFeatured ? 'text-2xl sm:text-4xl md:text-[2.6rem]' : 'text-xl sm:text-2xl md:text-3xl'
+          className={`font-heading-devanagari font-bold text-[#FFF8E7] drop-shadow-md leading-tight ${
+            isFeatured ? 'text-lg sm:text-2xl md:text-3xl' : 'text-base sm:text-xl md:text-2xl'
           }`}
         >
           {video.title}
         </h3>
 
-        <p
-          className={`font-serif italic text-[#FFD700] drop-shadow-sm mt-1 ${
-            isFeatured ? 'text-sm sm:text-lg' : 'text-xs sm:text-sm'
-          }`}
-        >
+        <p className="font-serif italic text-[10px] sm:text-xs text-[#FFD700]/95 mt-0.5">
           {video.subtitle}
         </p>
       </div>
 
-      {/* Center Stage: Framed 16:9 Cinema Player with Flanking Drapes & Pillars Visible */}
-      <div
-        className={`relative z-20 w-full ${
-          isFeatured ? 'px-4 sm:px-12 md:px-16' : 'px-3.5 sm:px-7 md:px-8'
-        }`}
-      >
-        <div className="relative w-full aspect-video rounded-2xl overflow-hidden border-2 border-[#D4AF37] shadow-[0_16px_45px_rgba(0,0,0,0.95),0_0_24px_rgba(255,215,0,0.22)] bg-[#100102]">
+      {/* Exact 16:9 Royal Temple Stage Artwork Frame (Zero Mobile Stretching/Cropping) */}
+      <div className="relative w-full aspect-[16/9] rounded-xl sm:rounded-2xl overflow-hidden border border-[#D4AF37]/65 shadow-[0_14px_38px_rgba(0,0,0,0.85),0_0_20px_rgba(212,175,55,0.14)] bg-[#1A0203] group">
+        {/* Edge-to-Edge Uncropped 16:9 Stage Pillars, Drapes, Toran & Oil Diyas */}
+        <img
+          src={stageBg}
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          className="absolute inset-0 w-full h-full object-fill pointer-events-none select-none"
+          draggable="false"
+        />
+
+        {/* Video Window Fitted Cleanly Inside the Recessed Stage Opening */}
+        <div className="absolute top-[15.2%] bottom-[9.4%] left-[18%] right-[18%] rounded-[4px] sm:rounded-lg md:rounded-xl overflow-hidden z-10 bg-black border border-[#D4AF37]/50 shadow-2xl">
           {hasPlayableVideo && isPlaying ? (
             <iframe
               src={youtubeEmbedUrl}
@@ -146,7 +121,7 @@ export default function WeddingVideoCard({
               className="w-full h-full border-0"
             />
           ) : hasPlayableVideo ? (
-            /* Interactive Luxury HD Cover with One-Tap Cinema Play */
+            /* Interactive Luxury HD Cover with Proportional Play Medallion */
             <button
               type="button"
               onClick={handleStartPlayback}
@@ -160,96 +135,90 @@ export default function WeddingVideoCard({
                 loading="lazy"
                 className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover/play:scale-105"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-black/50 transition-opacity duration-300 group-hover/play:via-black/15" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-black/45 transition-opacity duration-300 group-hover/play:via-black/15" />
 
-              {/* Top-left subtle HD badge */}
-              <div className="absolute top-2.5 left-2.5 sm:top-3.5 sm:left-3.5 z-10 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/70 border border-[#FFD700]/50 backdrop-blur-xs">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span className="font-sans-clean text-[9px] sm:text-[11px] uppercase tracking-wider text-[#FFF8E7] font-bold">
-                  Tap to Play Film
-                </span>
-              </div>
-
-              {/* Center Royal Glowing Gold Play Seal */}
-              <div className="relative z-10 flex flex-col items-center gap-2.5">
-                <div className="relative w-14 h-14 sm:w-20 sm:h-20 rounded-full bg-gradient-to-tr from-[#B8860B] via-[#FFD700] to-[#FFF4C2] p-[3px] shadow-[0_0_35px_rgba(255,215,0,0.65)] transition-transform duration-300 group-hover/play:scale-110 group-active/play:scale-95">
+              {/* Compact Gold Play Button */}
+              <div className="relative z-10 flex flex-col items-center gap-1 sm:gap-2">
+                <div
+                  className={`rounded-full bg-gradient-to-tr from-[#B8860B] via-[#FFD700] to-[#FFF4C2] p-[2px] shadow-[0_0_24px_rgba(255,215,0,0.65)] transition-transform duration-300 group-hover/play:scale-110 group-active/play:scale-95 ${
+                    isFeatured ? 'w-9 h-9 sm:w-16 sm:h-16' : 'w-8 h-8 sm:w-12 sm:h-12'
+                  }`}
+                >
                   <div className="w-full h-full rounded-full bg-[#2A0305]/95 flex items-center justify-center">
-                    <Play className="w-6 h-6 sm:w-8 sm:h-8 text-[#FFD700] fill-[#FFD700] translate-x-0.5 drop-shadow-[0_0_10px_rgba(255,215,0,0.8)]" />
+                    <Play
+                      className={`text-[#FFD700] fill-[#FFD700] translate-x-[1px] ${
+                        isFeatured ? 'w-3.5 h-3.5 sm:w-6 sm:h-6' : 'w-3 h-3 sm:w-5 sm:h-5'
+                      }`}
+                    />
                   </div>
                 </div>
-                <span className="px-3.5 py-1 rounded-full bg-[#2A0305]/90 border border-[#FFD700]/60 font-sans-clean text-[10px] sm:text-xs uppercase tracking-[0.2em] text-[#FFD700] font-bold shadow-lg backdrop-blur-xs">
-                  ▶ Watch Now
+                <span className="px-2 sm:px-3 py-0.5 rounded-full bg-[#2A0305]/90 border border-[#FFD700]/65 font-sans-clean text-[7.5px] sm:text-[11px] uppercase tracking-[0.16em] text-[#FFD700] font-bold shadow-md backdrop-blur-xs">
+                  ▶ Watch Film
                 </span>
               </div>
             </button>
           ) : (
-            /* Coming Soon Royal Premiere Placeholder */
-            <div className="relative w-full h-full flex flex-col items-center justify-center text-center p-4 sm:p-6 bg-gradient-to-b from-[#250306] via-[#38060C] to-[#160103] overflow-hidden select-none">
+            /* Compact Coming Soon Placeholder scaled to match LiveStream mobile box */
+            <div className="relative w-full h-full flex flex-col items-center justify-center text-center p-2 sm:p-4 bg-gradient-to-b from-[#250306] via-[#38060C] to-[#160103] overflow-hidden select-none">
               <img
                 src={posterFallback}
                 alt={`${video.title} Preview`}
                 loading="lazy"
-                className="absolute inset-0 w-full h-full object-cover opacity-25 filter blur-[1.5px] pointer-events-none scale-105"
+                className="absolute inset-0 w-full h-full object-cover opacity-20 filter blur-[1px] pointer-events-none scale-105"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/75 pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-black/70 pointer-events-none" />
 
-              <div className="relative z-10 w-11 h-11 sm:w-14 sm:h-14 rounded-full bg-gradient-to-tr from-[#D4AF37] via-[#FFF8E7] to-[#AA771C] p-0.5 shadow-[0_0_28px_rgba(212,175,55,0.5)] mb-2 flex items-center justify-center">
+              <div className="relative z-10 w-7 h-7 sm:w-11 sm:h-11 rounded-full bg-gradient-to-tr from-[#D4AF37] via-[#FFF8E7] to-[#AA771C] p-0.5 shadow-[0_0_20px_rgba(212,175,55,0.45)] mb-1 sm:mb-2 flex items-center justify-center">
                 <div className="w-full h-full rounded-full bg-[#200305] flex items-center justify-center">
-                  <Video className="w-5 h-5 sm:w-7 sm:h-7 text-[#FFD700]" />
+                  <Video className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-[#FFD700]" />
                 </div>
               </div>
 
-              <div className="relative z-10 inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[#D4AF37]/15 border border-[#FFD700]/55 mb-1.5">
-                <Sparkles className="w-3 h-3 text-amber-300" />
-                <span className="font-sans-clean font-bold text-[9px] sm:text-[11px] uppercase tracking-widest text-[#FFD700]">
-                  Premiere Releasing Soon
+              <div className="relative z-10 inline-flex items-center gap-1 px-2 sm:px-3 py-0.5 rounded-full bg-[#D4AF37]/15 border border-[#FFD700]/55 mb-0.5 sm:mb-1.5">
+                <Sparkles className="w-2 h-2 sm:w-3 sm:h-3 text-amber-300" />
+                <span className="font-sans-clean font-bold text-[7px] sm:text-[10px] uppercase tracking-wider text-[#FFD700]">
+                  Releasing Soon
                 </span>
               </div>
 
-              <h4 className="relative z-10 font-heading-devanagari text-base sm:text-xl font-bold text-[#FFF8E7] drop-shadow-md">
+              <h4 className="relative z-10 font-heading-devanagari text-[11px] sm:text-lg font-bold text-[#FFF8E7] leading-tight">
                 Vivek &amp; Varshini
               </h4>
-              <p className="relative z-10 font-script-calligraphy text-xl sm:text-2xl text-[#FFD700] mt-0.5">
+              <p className="relative z-10 font-script-calligraphy text-sm sm:text-2xl text-[#FFD700] leading-tight">
                 {video.badge}
               </p>
-              <p className="relative z-10 text-[10px] sm:text-xs font-serif italic text-stone-200/85 max-w-sm mt-1 px-2 leading-relaxed line-clamp-2">
-                Being crafted with love — our upcoming film will stream right here soon!
+              <p className="relative z-10 text-[9px] sm:text-xs font-serif italic text-stone-200/85 max-w-xs mt-1 hidden sm:block leading-snug">
+                Being crafted with love — streaming right here soon!
               </p>
             </div>
           )}
         </div>
       </div>
 
-      {/* Bottom Royal Plinth Bar: Caption + YouTube / Share Controls */}
-      <div
-        className={`relative z-20 flex flex-col items-center text-center gap-3 ${
-          isFeatured
-            ? 'px-5 sm:px-12 pt-4 pb-6 sm:pb-8'
-            : 'px-4 sm:px-7 pt-3.5 pb-5 sm:pb-7'
-        }`}
-      >
-        <p className="font-serif italic text-xs sm:text-sm text-[#FFF8E7]/90 max-w-2xl leading-relaxed drop-shadow-sm">
+      {/* Slim Compact Action Bar directly below the frame (matches LiveStream.jsx) */}
+      <div className="mt-2 sm:mt-3 px-3 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-[#340508]/90 border border-[#D4AF37]/45 shadow-lg flex flex-col sm:flex-row items-center justify-between gap-2">
+        <p className="font-serif italic text-[9.5px] sm:text-xs text-[#FFF8E7]/90 text-center sm:text-left line-clamp-1 sm:line-clamp-2">
           {video.description}
         </p>
 
         {hasPlayableVideo ? (
-          <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-1.5 shrink-0">
             {!isPlaying ? (
               <button
                 type="button"
                 onClick={handleStartPlayback}
-                className="inline-flex items-center gap-1.5 px-4 sm:px-5 py-1.5 sm:py-2 rounded-full royal-gold-button font-sans-clean text-[10px] sm:text-xs font-extrabold uppercase tracking-wider shadow-lg transition-all hover:scale-105 active:scale-95 cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full royal-gold-button font-sans-clean text-[8.5px] sm:text-[11px] font-extrabold uppercase tracking-wider shadow-md transition-all hover:scale-105 active:scale-95 cursor-pointer"
               >
-                <Play className="w-3.5 h-3.5 fill-current" />
-                <span>Play Film Here</span>
+                <Play className="w-2.5 h-2.5 sm:w-3 sm:h-3 fill-current" />
+                <span>Play</span>
               </button>
             ) : (
               <button
                 type="button"
                 onClick={() => setIsPlaying(false)}
-                className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full bg-[#3A0303]/95 border border-[#FFD700]/60 text-[#FFD700] font-sans-clean text-[10px] sm:text-xs font-bold uppercase tracking-wider shadow-md transition-all hover:bg-[#4E0608] cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-[#3A0303] border border-[#FFD700]/60 text-[#FFD700] font-sans-clean text-[8.5px] sm:text-[11px] font-bold uppercase tracking-wider shadow-md cursor-pointer"
               >
-                <span>Back to Poster</span>
+                <span>Poster</span>
               </button>
             )}
 
@@ -257,30 +226,30 @@ export default function WeddingVideoCard({
               href={youtubeWatchUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full bg-red-600/90 hover:bg-red-600 text-white border border-red-400/40 font-sans-clean text-[10px] sm:text-xs font-bold uppercase tracking-wider shadow-lg transition-all hover:scale-105"
+              className="inline-flex items-center gap-1 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-red-600/90 hover:bg-red-600 text-white border border-red-400/40 font-sans-clean text-[8.5px] sm:text-[11px] font-bold uppercase tracking-wider shadow-md transition-all hover:scale-105"
             >
-              <Video className="w-3.5 h-3.5" />
+              <Video className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5" />
               <span>YouTube</span>
-              <ExternalLink className="w-3 h-3 opacity-80" />
+              <ExternalLink className="w-2.5 h-2.5 opacity-80" />
             </a>
 
             <button
               type="button"
               onClick={handleCopyLink}
-              className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full bg-stone-900/90 border border-[#D4AF37]/80 hover:border-[#FFD700] hover:bg-stone-800 text-amber-200 font-sans-clean text-[10px] sm:text-xs font-bold uppercase tracking-wider shadow-lg transition-all hover:scale-105 cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-stone-900/90 border border-[#D4AF37]/80 hover:border-[#FFD700] text-amber-200 font-sans-clean text-[8.5px] sm:text-[11px] font-bold uppercase tracking-wider shadow-md transition-all hover:scale-105 cursor-pointer"
             >
               {copied ? (
-                <Check className="w-3.5 h-3.5 text-emerald-400" />
+                <Check className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-emerald-400" />
               ) : (
-                <Share2 className="w-3.5 h-3.5 text-amber-400" />
+                <Share2 className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 text-amber-400" />
               )}
               <span>{copied ? 'Copied!' : 'Share'}</span>
             </button>
           </div>
         ) : (
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#2A0305]/90 border border-[#D4AF37]/45 text-[10px] sm:text-xs font-sans-clean font-semibold text-amber-200/90 shadow-md">
-            <span>🌸 Stay Tuned for the Premiere 🌸</span>
-          </div>
+          <span className="shrink-0 inline-flex items-center gap-1 px-2.5 py-0.5 sm:py-1 rounded-full bg-[#210203]/90 border border-[#D4AF37]/40 text-[8.5px] sm:text-[11px] font-sans-clean font-semibold text-amber-200/90">
+            🌸 Premiere Soon
+          </span>
         )}
       </div>
     </motion.article>

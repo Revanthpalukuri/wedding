@@ -148,7 +148,7 @@ export default function Gallery({ onPlayVideo }) {
   return (
     <section
       id="gallery"
-      className="py-20 sm:py-24 px-4 sm:px-6 bg-[#210202] text-[#FFF8E7] relative overflow-hidden"
+      className="py-10 sm:py-16 px-3 sm:px-6 bg-[#210202] text-[#FFF8E7] relative overflow-hidden"
     >
       {/* 1. Seamless Royal Maroon & Antique Gold Lotus Damask Background Texture */}
       <div
@@ -157,7 +157,7 @@ export default function Gallery({ onPlayVideo }) {
         style={{
           backgroundImage: `url(${damaskPattern})`,
           backgroundRepeat: 'repeat',
-          backgroundSize: '340px auto',
+          backgroundSize: '260px auto',
         }}
       />
 
@@ -168,12 +168,12 @@ export default function Gallery({ onPlayVideo }) {
       />
 
       {/* Atmospheric Royal Marigold Canopy Backdrop behind the top section header */}
-      <div aria-hidden="true" className="absolute top-0 inset-x-0 h-[440px] sm:h-[520px] pointer-events-none overflow-hidden">
+      <div aria-hidden="true" className="absolute top-0 inset-x-0 h-[260px] sm:h-[420px] pointer-events-none overflow-hidden">
         <img
           src={galleryTempleBg}
           alt=""
           loading="lazy"
-          className="w-full h-full object-cover object-top opacity-45"
+          className="w-full h-full object-cover object-top opacity-40"
           draggable="false"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-[#210202]/75 via-[#210202]/55 to-[#210202]" />
@@ -182,41 +182,41 @@ export default function Gallery({ onPlayVideo }) {
       {/* Subtle Warm Gold Ambient Glows */}
       <div
         aria-hidden="true"
-        className="absolute top-28 left-1/2 -translate-x-1/2 w-[520px] h-[260px] rounded-full bg-[#D4AF37]/12 blur-[110px] pointer-events-none"
+        className="absolute top-20 left-1/2 -translate-x-1/2 w-[320px] sm:w-[520px] h-[160px] sm:h-[260px] rounded-full bg-[#D4AF37]/12 blur-[90px] sm:blur-[110px] pointer-events-none"
       />
 
-      <div className="max-w-7xl mx-auto space-y-16 sm:space-y-20 relative z-10">
+      <div className="max-w-7xl mx-auto space-y-10 sm:space-y-16 relative z-10">
         
-        {/* Main Section Header */}
-        <div id="videos" className="text-center max-w-3xl mx-auto pt-4">
+        {/* Main Section Header — sized proportionately for mobile */}
+        <div id="videos" className="text-center max-w-2xl mx-auto pt-1 sm:pt-3">
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 16 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            transition={{ duration: 0.8 }}
+            transition={{ duration: 0.7 }}
           >
-            <span className="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-[#3A0303]/90 border border-[#D4AF37]/60 font-sans-clean text-[10px] sm:text-xs uppercase tracking-[0.28em] text-[#FFD700] mb-3 font-semibold shadow-md">
-              <Film className="w-3.5 h-3.5 text-[#FFD700]" />
-              <span>Royal Cinema &amp; Cherished Memories</span>
+            <span className="inline-flex items-center gap-1.5 px-3 py-0.5 sm:px-4 sm:py-1 rounded-full bg-[#3A0303]/90 border border-[#D4AF37]/60 font-sans-clean text-[8.5px] sm:text-xs uppercase tracking-[0.24em] text-[#FFD700] mb-2 font-semibold shadow-md">
+              <Film className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#FFD700]" />
+              <span>Royal Cinema &amp; Memories</span>
             </span>
-            <h2 className="font-heading-devanagari text-4xl sm:text-6xl text-[#FFF8E7] font-bold drop-shadow-[0_4px_14px_rgba(0,0,0,0.85)]">
+            <h2 className="font-heading-devanagari text-2xl sm:text-4xl md:text-5xl text-[#FFF8E7] font-bold drop-shadow-[0_3px_10px_rgba(0,0,0,0.85)]">
               Wedding Films &amp; Gallery
             </h2>
-            <div className="my-5 flex items-center justify-center gap-3">
-              <span className="h-[1px] w-16 sm:w-24 bg-gradient-to-r from-transparent to-[#D4AF37]" />
-              <span className="text-[#FFD700] text-lg">🪷</span>
-              <span className="h-[1px] w-16 sm:w-24 bg-gradient-to-l from-transparent to-[#D4AF37]" />
+            <div className="my-2.5 sm:my-4 flex items-center justify-center gap-2.5 sm:gap-3">
+              <span className="h-[1px] w-12 sm:w-20 bg-gradient-to-r from-transparent to-[#D4AF37]" />
+              <span className="text-[#FFD700] text-sm sm:text-lg">🪷</span>
+              <span className="h-[1px] w-12 sm:w-20 bg-gradient-to-l from-transparent to-[#D4AF37]" />
             </div>
-            <p className="font-serif italic text-base sm:text-lg text-[#FFD700] drop-shadow-sm max-w-xl mx-auto">
-              Experience our Save the Date announcement, two pre-wedding cinema chapters, and timeless photographic memories.
+            <p className="font-serif italic text-[11px] sm:text-sm md:text-base text-[#FFD700] drop-shadow-sm max-w-sm sm:max-w-xl mx-auto px-2">
+              Watch our Save the Date announcement, two pre-wedding cinema chapters, and timeless photo memories.
             </p>
           </motion.div>
         </div>
 
         {/* SECTION 1: All 3 Wedding Videos Displayed Separately */}
-        <div className="space-y-12 sm:space-y-14">
+        <div className="space-y-7 sm:space-y-12">
           {/* 1A. Featured Film #1: Save The Date */}
-          <div className="max-w-5xl mx-auto">
+          <div className="max-w-4xl mx-auto">
             <WeddingVideoCard
               video={saveTheDate}
               stageBg={videoStageBackdrop}
@@ -228,25 +228,25 @@ export default function Gallery({ onPlayVideo }) {
           </div>
 
           {/* Subheader introducing the 2 Pre-Wedding Films */}
-          <div className="text-center max-w-xl mx-auto pt-2">
-            <p className="font-sans-clean text-[10px] sm:text-xs uppercase tracking-[0.28em] text-[#FFD700]/90 font-bold">
+          <div className="text-center max-w-xl mx-auto pt-1 sm:pt-2">
+            <p className="font-sans-clean text-[8.5px] sm:text-xs uppercase tracking-[0.24em] text-[#FFD700]/90 font-bold">
               Our Love Story in Motion
             </p>
-            <h3 className="font-script-calligraphy text-4xl sm:text-5xl text-[#FFF8E7] mt-1 drop-shadow-md">
+            <h3 className="font-script-calligraphy text-2xl sm:text-4xl text-[#FFF8E7] mt-0.5 sm:mt-1 drop-shadow-md">
               Pre-Wedding Cinema
             </h3>
-            <div className="mt-3 flex items-center justify-center gap-3">
-              <span className="h-px w-12 bg-[#D4AF37]/45" />
-              <span className="text-[#FFD700] text-sm">✨</span>
-              <span className="h-px w-12 bg-[#D4AF37]/45" />
+            <div className="mt-1.5 sm:mt-2.5 flex items-center justify-center gap-2.5 sm:gap-3">
+              <span className="h-px w-10 sm:w-12 bg-[#D4AF37]/45" />
+              <span className="text-[#FFD700] text-xs sm:text-sm">✨</span>
+              <span className="h-px w-10 sm:w-12 bg-[#D4AF37]/45" />
             </div>
           </div>
 
-          {/* 1B. Two Pre-Wedding Films Shown Separately Side-by-Side */}
-          <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8 sm:gap-10">
+          {/* 1B. Two Pre-Wedding Films Shown Separately */}
+          <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8">
             <WeddingVideoCard
               video={preWedding1}
-              stageBg={galleryTempleBg}
+              stageBg={videoStageBackdrop}
               posterFallback={preWeddingPhotos[3]?.url || '/images/pre_wedding/prewedding_4.jpg'}
               variant="prewedding"
               onPlayVideo={onPlayVideo}
@@ -259,7 +259,7 @@ export default function Gallery({ onPlayVideo }) {
               posterFallback={preWeddingPhotos[1]?.url || '/images/pre_wedding/prewedding_2.jpg'}
               variant="prewedding"
               onPlayVideo={onPlayVideo}
-              delay={0.2}
+              delay={0.15}
             />
           </div>
         </div>
