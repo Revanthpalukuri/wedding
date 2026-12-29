@@ -56,30 +56,39 @@ function ReelPosterImage({ reel, index, fallbackUrl }) {
 
 /**
  * Interactive 14-Reel Vertical (9:16) Celebration Carousel + True Fullscreen Portal Player.
- * - Uses persistent YouTube IFrame API (mute=1 autoplay on mobile so reels start playing
- *   automatically without a second tap, with instant unmute button & audio sync on Next/Prev).
- * - Mounted via createPortal(..., document.body) at z-[100000] with dedicated Top & Bottom
- *   controls outside the iframe so Close / Previous / Next are always visible and clickable.
+ * - Pre-warms a persistent YouTube IFrame Player offscreen on mount so tapping any reel
+ *   triggers unMute() + loadVideoById() + playVideo() synchronously inside the tap gesture.
+ * - Automatically attempts unmuted playback first; only falls back to muted autoplay if a
+ *   mobile browser strictly blocks unmuted cross-origin audio without an iframe tap.
  */
 export default function WeddingReels({ reels = [], photos = [], onVideoPlayChange }) {
   const [activeCategory, setActiveCategory] = useState('All');
   const [sortMode, setSortMode] = useState('ceremony'); // 'ceremony' | 'chronological'
   const [activeModalIndex, setActiveModalIndex] = useState(null);
   const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
-  const [isReelMuted, setIsReelMuted] = useState(true);
+  const [isReelMuted, setIsReelMuted] = useState(false);
 
   const trackRef = useRef(null);
   const modalContainerRef = useRef(null);
   const ytHostRef = useRef(null);
   const ytPlayerRef = useRef(null);
+  const ytReadyRef = useRef(false);
+  const loadedYtIdRef = useRef(null);
+  const pendingPlayRef = useRef(null);
+  const autoplayCheckTimerRef = useRef(null);
   const videoElRef = useRef(null);
-  const isReelMutedRef = useRef(true);
+  const isReelMutedRef = useRef(false);
+  const activeModalIndexRef = useRef(null);
   const touchStartXRef = useRef(null);
   const touchEndXRef = useRef(null);
 
   useEffect(() => {
     isReelMutedRef.current = isReelMuted;
   }, [isReelMuted]);
+
+  useEffect(() => {
+    activeModalIndexRef.current = activeModalIndex;
+  }, [activeModalIndex]);
 
   const categories = useMemo(() => {
     const unique = Array.from(new Set(reels.map((r) => r.category).filter(Boolean)));
@@ -110,12 +119,163 @@ export default function WeddingReels({ reels = [], photos = [], onVideoPlayChang
     return orderedReels.filter((r) => r.category === activeCategory);
   }, [orderedReels, activeCategory]);
 
+  const firstYouTubeReelId = useMemo(() => {
+    const found = reels.find((r) => r.isAvailable && !isDirectVideoUrl(r.url) && getYouTubeId(r.url));
+    return found ? getYouTubeId(found.url) : '';
+  }, [reels]);
+
   const activeReel = activeModalIndex !== null ? filteredReels[activeModalIndex] : null;
   const activeDirectVideo = isDirectVideoUrl(activeReel?.url);
   const activeYouTubeId = !activeDirectVideo ? getYouTubeId(activeReel?.url) : '';
   const isPlayableActive = Boolean(activeReel?.isAvailable && (activeDirectVideo || activeYouTubeId));
 
-  // Lock page scroll & pause background Shehnai music + hide snow whenever fullscreen reel modal is open
+  const clearAutoplayCheck = () => {
+    if (autoplayCheckTimerRef.current) {
+      clearTimeout(autoplayCheckTimerRef.current);
+      autoplayCheckTimerRef.current = null;
+    }
+  };
+
+  // Synchronous playback trigger (runs inside tap/click handler to unlock unmuted mobile audio)
+  const playYouTubeById = useCallback((ytId, wantSound = true) => {
+    clearAutoplayCheck();
+    if (!ytId) return;
+
+    const player = ytPlayerRef.current;
+    if (!player || !ytReadyRef.current) {
+      pendingPlayRef.current = { ytId, wantSound };
+      return;
+    }
+
+    try {
+      if (wantSound) {
+        player.unMute();
+        player.setVolume(100);
+        setIsReelMuted(false);
+      } else {
+        player.mute();
+        setIsReelMuted(true);
+      }
+
+      if (loadedYtIdRef.current === ytId) {
+        const state = typeof player.getPlayerState === 'function' ? player.getPlayerState() : -1;
+        if (state !== -1 && state !== 5 && typeof player.seekTo === 'function') {
+          player.seekTo(0, true);
+        }
+        player.playVideo();
+      } else {
+        loadedYtIdRef.current = ytId;
+        player.loadVideoById({ videoId: ytId, startSeconds: 0 });
+        player.playVideo();
+      }
+
+      // Safety fallback: if mobile browser blocked unmuted playback, recover smoothly with muted autoplay
+      if (wantSound) {
+        autoplayCheckTimerRef.current = setTimeout(() => {
+          if (activeModalIndexRef.current === null || !ytPlayerRef.current) return;
+          try {
+            const state = ytPlayerRef.current.getPlayerState();
+            const muted = ytPlayerRef.current.isMuted();
+            // State 1 = playing, 3 = buffering
+            if (state !== 1 && state !== 3) {
+              ytPlayerRef.current.mute();
+              ytPlayerRef.current.playVideo();
+              setIsReelMuted(true);
+            } else if (muted) {
+              setIsReelMuted(true);
+            }
+          } catch (_) {}
+        }, 900);
+      }
+    } catch (_) {}
+  }, []);
+
+  // Pre-warm a single persistent YouTube player once on mount (autoplay: 0 so nothing plays until clicked)
+  useEffect(() => {
+    if (!firstYouTubeReelId) return;
+
+    let cancelled = false;
+    let pollTimer = null;
+
+    const initPrewarmedPlayer = () => {
+      if (cancelled || !ytHostRef.current || ytPlayerRef.current || !window.YT?.Player) return;
+
+      const mountTarget = document.createElement('div');
+      mountTarget.style.width = '100%';
+      mountTarget.style.height = '100%';
+      ytHostRef.current.innerHTML = '';
+      ytHostRef.current.appendChild(mountTarget);
+
+      loadedYtIdRef.current = firstYouTubeReelId;
+
+      ytPlayerRef.current = new window.YT.Player(mountTarget, {
+        width: '100%',
+        height: '100%',
+        videoId: firstYouTubeReelId,
+        playerVars: {
+          autoplay: 0, // Wait silently until user clicks a reel
+          mute: 0,
+          playsinline: 1,
+          rel: 0,
+          modestbranding: 1,
+          fs: 0,
+          controls: 1,
+          enablejsapi: 1,
+          origin: typeof window !== 'undefined' ? window.location.origin : '',
+        },
+        events: {
+          onReady: () => {
+            if (cancelled) return;
+            ytReadyRef.current = true;
+            if (pendingPlayRef.current) {
+              const { ytId, wantSound } = pendingPlayRef.current;
+              pendingPlayRef.current = null;
+              playYouTubeById(ytId, wantSound);
+            }
+          },
+          onStateChange: (event) => {
+            if (cancelled) return;
+            if (event.data === 1) {
+              try {
+                setIsReelMuted(Boolean(event.target.isMuted()));
+              } catch (_) {}
+            }
+          },
+        },
+      });
+    };
+
+    if (!window.YT?.Player) {
+      if (!document.querySelector('script[src*="youtube.com/iframe_api"]')) {
+        const tag = document.createElement('script');
+        tag.src = 'https://www.youtube.com/iframe_api';
+        document.head.appendChild(tag);
+      }
+      pollTimer = setInterval(() => {
+        if (window.YT?.Player) {
+          clearInterval(pollTimer);
+          initPrewarmedPlayer();
+        }
+      }, 100);
+    } else {
+      initPrewarmedPlayer();
+    }
+
+    return () => {
+      cancelled = true;
+      if (pollTimer) clearInterval(pollTimer);
+      clearAutoplayCheck();
+      if (ytPlayerRef.current) {
+        try {
+          ytPlayerRef.current.destroy();
+        } catch (_) {}
+        ytPlayerRef.current = null;
+      }
+      ytReadyRef.current = false;
+    };
+  }, [firstYouTubeReelId, playYouTubeById]);
+
+  // Lock page scroll & pause background music + hide snow whenever fullscreen reel modal is open
   useEffect(() => {
     const isOpen = activeModalIndex !== null;
     if (isOpen) {
@@ -134,158 +294,12 @@ export default function WeddingReels({ reels = [], photos = [], onVideoPlayChang
     };
   }, [activeModalIndex, isPlayableActive, onVideoPlayChange]);
 
-  // Persistent YouTube Player inside fullscreen modal for automatic mobile start & seamless Next/Prev switching
+  // Direct MP4 mobile autoplay with sound (falls back to muted autoplay only if blocked)
   useEffect(() => {
-    const isOpen = activeModalIndex !== null;
-
-    // Clean up player when modal closes
-    if (!isOpen) {
-      if (ytPlayerRef.current) {
-        try {
-          ytPlayerRef.current.destroy();
-        } catch (_) {}
-        ytPlayerRef.current = null;
-      }
-      if (ytHostRef.current) {
-        ytHostRef.current.innerHTML = '';
-      }
-      return;
-    }
-
-    // If switched to a "Coming Soon" or direct MP4 reel, pause any existing YT player
-    if (!isPlayableActive || activeDirectVideo || !activeYouTubeId) {
-      if (ytPlayerRef.current && typeof ytPlayerRef.current.pauseVideo === 'function') {
-        try {
-          ytPlayerRef.current.pauseVideo();
-        } catch (_) {}
-      }
-      return;
-    }
-
-    // Reuse existing YT player seamlessly when navigating Next/Prev
-    if (ytPlayerRef.current && typeof ytPlayerRef.current.loadVideoById === 'function') {
-      try {
-        ytPlayerRef.current.loadVideoById(activeYouTubeId);
-        if (isReelMutedRef.current) {
-          ytPlayerRef.current.mute();
-        } else {
-          ytPlayerRef.current.unMute();
-          ytPlayerRef.current.setVolume(100);
-        }
-        ytPlayerRef.current.playVideo();
-      } catch (_) {}
-      return;
-    }
-
-    // Otherwise initialize a fresh persistent YT.Player (starts muted so iOS/Android always autoplay!)
-    let cancelled = false;
-    let pollTimer = null;
-
-    const createPlayer = () => {
-      if (cancelled || !ytHostRef.current || ytPlayerRef.current || !window.YT?.Player) return;
-
-      const mountTarget = document.createElement('div');
-      mountTarget.style.width = '100%';
-      mountTarget.style.height = '100%';
-      ytHostRef.current.innerHTML = '';
-      ytHostRef.current.appendChild(mountTarget);
-
-      const isCoarsePointer =
-        typeof window !== 'undefined' &&
-        window.matchMedia &&
-        window.matchMedia('(pointer: coarse)').matches;
-
-      ytPlayerRef.current = new window.YT.Player(mountTarget, {
-        width: '100%',
-        height: '100%',
-        videoId: activeYouTubeId,
-        playerVars: {
-          autoplay: 1,
-          mute: 1, // Required by iOS Safari & Android Chrome for automatic playback on open
-          playsinline: 1,
-          rel: 0,
-          modestbranding: 1,
-          fs: 0,
-          controls: 1,
-          enablejsapi: 1,
-          origin: typeof window !== 'undefined' ? window.location.origin : '',
-        },
-        events: {
-          onReady: (event) => {
-            if (cancelled) return;
-            try {
-              event.target.mute();
-              event.target.playVideo();
-
-              // On desktop browsers, automatically try unmuting cleanly after playback starts
-              if (!isCoarsePointer) {
-                setTimeout(() => {
-                  if (cancelled) return;
-                  try {
-                    event.target.unMute();
-                    event.target.setVolume(100);
-                    event.target.playVideo();
-                    setTimeout(() => {
-                      if (cancelled) return;
-                      try {
-                        const state = event.target.getPlayerState();
-                        if (state === 1 && !event.target.isMuted()) {
-                          setIsReelMuted(false);
-                        } else {
-                          event.target.mute();
-                          event.target.playVideo();
-                          setIsReelMuted(true);
-                        }
-                      } catch (_) {}
-                    }, 350);
-                  } catch (_) {}
-                }, 250);
-              } else {
-                setIsReelMuted(true);
-              }
-            } catch (_) {}
-          },
-          onStateChange: (event) => {
-            if (cancelled) return;
-            // Sync sound state if user taps YouTube's own unmute button
-            if (event.data === 1) {
-              try {
-                const muted = event.target.isMuted();
-                setIsReelMuted(Boolean(muted));
-              } catch (_) {}
-            }
-          },
-        },
-      });
-    };
-
-    if (!window.YT?.Player) {
-      if (!document.querySelector('script[src*="youtube.com/iframe_api"]')) {
-        const tag = document.createElement('script');
-        tag.src = 'https://www.youtube.com/iframe_api';
-        document.head.appendChild(tag);
-      }
-      pollTimer = setInterval(() => {
-        if (window.YT?.Player) {
-          clearInterval(pollTimer);
-          createPlayer();
-        }
-      }, 80);
-    } else {
-      createPlayer();
-    }
-
-    return () => {
-      cancelled = true;
-      if (pollTimer) clearInterval(pollTimer);
-    };
-  }, [activeModalIndex, activeYouTubeId, activeDirectVideo, isPlayableActive]);
-
-  // Direct MP4 mobile autoplay fallback (try with sound first; fallback to muted autoplay if blocked)
-  useEffect(() => {
-    if (!activeDirectVideo || !videoElRef.current) return;
+    if (activeModalIndex === null || !activeDirectVideo || !videoElRef.current) return;
     const vid = videoElRef.current;
-    vid.muted = isReelMutedRef.current;
+    vid.muted = false;
+    setIsReelMuted(false);
     const attemptPlay = vid.play();
     if (attemptPlay && typeof attemptPlay.catch === 'function') {
       attemptPlay.catch(() => {
@@ -294,9 +308,8 @@ export default function WeddingReels({ reels = [], photos = [], onVideoPlayChang
         vid.play().catch(() => {});
       });
     }
-  }, [activeDirectVideo, activeReel?.url]);
+  }, [activeModalIndex, activeDirectVideo, activeReel?.url]);
 
-  // Track browser fullscreen state changes cleanly
   useEffect(() => {
     const handleFsChange = () => {
       setIsNativeFullscreen(Boolean(document.fullscreenElement));
@@ -305,14 +318,51 @@ export default function WeddingReels({ reels = [], photos = [], onVideoPlayChang
     return () => document.removeEventListener('fullscreenchange', handleFsChange);
   }, []);
 
+  const triggerReelForIndex = useCallback(
+    (idx, wantSound = true) => {
+      const target = filteredReels[idx];
+      if (!target) return;
+      const isDirect = isDirectVideoUrl(target.url);
+      const ytId = !isDirect ? getYouTubeId(target.url) : '';
+      const canPlay = Boolean(target.isAvailable && (isDirect || ytId));
+
+      if (!canPlay || isDirect) {
+        clearAutoplayCheck();
+        if (ytPlayerRef.current && ytReadyRef.current) {
+          try {
+            ytPlayerRef.current.pauseVideo();
+          } catch (_) {}
+        }
+        return;
+      }
+
+      playYouTubeById(ytId, wantSound);
+    },
+    [filteredReels, playYouTubeById]
+  );
+
   const openModal = (idx) => {
     triggerHaptic('medium');
-    setIsReelMuted(true);
+    setIsReelMuted(false);
     setActiveModalIndex(idx);
+    // Synchronously start playback with sound inside this exact user click gesture
+    triggerReelForIndex(idx, true);
   };
 
   const closeModal = useCallback(() => {
     triggerHaptic('light');
+    clearAutoplayCheck();
+    pendingPlayRef.current = null;
+    if (ytPlayerRef.current && ytReadyRef.current) {
+      try {
+        ytPlayerRef.current.pauseVideo();
+      } catch (_) {}
+    }
+    if (videoElRef.current) {
+      try {
+        videoElRef.current.pause();
+      } catch (_) {}
+    }
     if (document.fullscreenElement) {
       try {
         document.exitFullscreen().catch(() => {});
@@ -334,7 +384,7 @@ export default function WeddingReels({ reels = [], photos = [], onVideoPlayChang
       return;
     }
 
-    if (ytPlayerRef.current) {
+    if (ytPlayerRef.current && ytReadyRef.current) {
       try {
         if (nextMuted) {
           ytPlayerRef.current.mute();
@@ -360,14 +410,19 @@ export default function WeddingReels({ reels = [], photos = [], onVideoPlayChang
   const nextReel = useCallback(() => {
     if (filteredReels.length === 0) return;
     triggerHaptic('light');
-    setActiveModalIndex((prev) => (prev + 1) % filteredReels.length);
-  }, [filteredReels.length]);
+    const nextIdx = ((activeModalIndexRef.current ?? 0) + 1) % filteredReels.length;
+    setActiveModalIndex(nextIdx);
+    triggerReelForIndex(nextIdx, !isReelMutedRef.current);
+  }, [filteredReels.length, triggerReelForIndex]);
 
   const prevReel = useCallback(() => {
     if (filteredReels.length === 0) return;
     triggerHaptic('light');
-    setActiveModalIndex((prev) => (prev - 1 + filteredReels.length) % filteredReels.length);
-  }, [filteredReels.length]);
+    const prevIdx =
+      ((activeModalIndexRef.current ?? 0) - 1 + filteredReels.length) % filteredReels.length;
+    setActiveModalIndex(prevIdx);
+    triggerReelForIndex(prevIdx, !isReelMutedRef.current);
+  }, [filteredReels.length, triggerReelForIndex]);
 
   useEffect(() => {
     if (activeModalIndex === null) return;
@@ -405,20 +460,32 @@ export default function WeddingReels({ reels = [], photos = [], onVideoPlayChang
 
   if (!reels || reels.length === 0) return null;
 
-  const fullscreenOverlay =
-    activeModalIndex !== null && activeReel ? (
-      <div
-        ref={modalContainerRef}
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
-        className="fixed inset-0 z-[100000] bg-black w-screen h-[100dvh] flex flex-col overflow-hidden select-none"
-        style={{
-          paddingTop: 'env(safe-area-inset-top)',
-          paddingBottom: 'env(safe-area-inset-bottom)',
-        }}
-      >
-        {/* 1. Dedicated Top Control Bar (Outside video frame — always visible & clickable) */}
+  const isModalOpen = activeModalIndex !== null && Boolean(activeReel);
+
+  // Persistent portal overlay: offscreen when closed so YT.Player stays ready for instant mobile autoplay with sound!
+  const persistentPortalOverlay = (
+    <div
+      ref={modalContainerRef}
+      onTouchStart={isModalOpen ? handleTouchStart : undefined}
+      onTouchMove={isModalOpen ? handleTouchMove : undefined}
+      onTouchEnd={isModalOpen ? handleTouchEnd : undefined}
+      aria-hidden={!isModalOpen}
+      className={
+        isModalOpen
+          ? 'fixed inset-0 z-[100000] bg-black w-screen h-[100dvh] flex flex-col overflow-hidden select-none'
+          : 'fixed -left-[9999px] -top-[9999px] w-[320px] h-[568px] opacity-0 pointer-events-none overflow-hidden'
+      }
+      style={
+        isModalOpen
+          ? {
+              paddingTop: 'env(safe-area-inset-top)',
+              paddingBottom: 'env(safe-area-inset-bottom)',
+            }
+          : undefined
+      }
+    >
+      {/* 1. Dedicated Top Control Bar (Outside video frame — always visible & clickable) */}
+      {isModalOpen && (
         <div className="shrink-0 w-full bg-black border-b border-white/10 px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2 z-20">
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-900 border border-[#FFD700]/60 text-[#FFD700] font-sans-clean text-[11px] sm:text-xs font-bold tracking-wider truncate">
             <Film className="w-3.5 h-3.5 shrink-0" />
@@ -474,60 +541,62 @@ export default function WeddingReels({ reels = [], photos = [], onVideoPlayChang
             </button>
           </div>
         </div>
+      )}
 
-        {/* 2. Pure Fullscreen Video Stage (Solid Black Background, Auto-Playing) */}
-        <div className="flex-1 min-h-0 w-full bg-black flex items-center justify-center relative overflow-hidden">
-          <div className="w-full h-full sm:w-auto sm:h-full sm:aspect-[9/16] sm:max-w-full bg-black relative flex items-center justify-center">
-            {/* Persistent YouTube Player Host (kept mounted at full size; avoids display:none iframe glitches) */}
-            <div
-              ref={ytHostRef}
-              className={`w-full h-full bg-black ${
-                isPlayableActive && !activeDirectVideo
-                  ? 'opacity-100 pointer-events-auto'
-                  : 'opacity-0 pointer-events-none absolute inset-0'
-              }`}
+      {/* 2. Pure Fullscreen Video Stage (Solid Black Background, Instant Playback) */}
+      <div className="flex-1 min-h-0 w-full bg-black flex items-center justify-center relative overflow-hidden">
+        <div className="w-full h-full sm:w-auto sm:h-full sm:aspect-[9/16] sm:max-w-full bg-black relative flex items-center justify-center">
+          {/* Persistent Pre-Warmed YouTube Player Host */}
+          <div
+            ref={ytHostRef}
+            className={`w-full h-full bg-black ${
+              isModalOpen && isPlayableActive && !activeDirectVideo
+                ? 'opacity-100 pointer-events-auto'
+                : 'opacity-0 pointer-events-none absolute inset-0'
+            }`}
+          />
+
+          {/* Direct MP4 Player when direct file URL is configured */}
+          {isModalOpen && isPlayableActive && activeDirectVideo && (
+            <video
+              ref={videoElRef}
+              key={activeReel.url}
+              src={activeReel.url}
+              controls
+              autoPlay
+              playsInline
+              muted={isReelMuted}
+              className="w-full h-full object-contain bg-black relative z-10"
             />
+          )}
 
-            {/* Direct MP4 Player when direct file URL is configured */}
-            {isPlayableActive && activeDirectVideo && (
-              <video
-                ref={videoElRef}
-                key={activeReel.url}
-                src={activeReel.url}
-                controls
-                autoPlay
-                playsInline
-                muted={isReelMuted}
-                className="w-full h-full object-contain bg-black relative z-10"
-              />
-            )}
-
-            {/* Coming Soon screen (Solid Black, No extra background artwork) */}
-            {!isPlayableActive && (
-              <div className="w-full h-full flex flex-col items-center justify-center text-center p-6 bg-black relative z-10">
-                <div className="w-16 h-16 rounded-full bg-zinc-900 border-2 border-[#FFD700] flex items-center justify-center mb-3">
-                  <Film className="w-7 h-7 text-[#FFD700]" />
-                </div>
-                <span className="px-3.5 py-1 rounded-full bg-zinc-900 border border-[#FFD700]/60 font-sans-clean text-xs uppercase tracking-widest text-[#FFD700] font-bold mb-2">
-                  Reel #{String(activeReel.id || activeModalIndex + 1).padStart(2, '0')} · {activeReel.duration}
-                </span>
-                <h4 className="font-heading-devanagari text-xl sm:text-2xl font-bold text-[#FFF8E7] leading-snug">
-                  {activeReel.title}
-                </h4>
-                {activeReel.recordedAt && (
-                  <p className="font-sans-clean text-xs text-amber-200/80 mt-1">
-                    {activeReel.recordedAt}
-                  </p>
-                )}
-                <p className="font-serif italic text-xs sm:text-sm text-stone-300/85 max-w-xs mt-2">
-                  Video link pending — upload the reel and paste its URL in wedding-config.json to play full screen here.
-                </p>
+          {/* Coming Soon screen (Solid Black, No extra background artwork) */}
+          {isModalOpen && !isPlayableActive && (
+            <div className="w-full h-full flex flex-col items-center justify-center text-center p-6 bg-black relative z-10">
+              <div className="w-16 h-16 rounded-full bg-zinc-900 border-2 border-[#FFD700] flex items-center justify-center mb-3">
+                <Film className="w-7 h-7 text-[#FFD700]" />
               </div>
-            )}
-          </div>
+              <span className="px-3.5 py-1 rounded-full bg-zinc-900 border border-[#FFD700]/60 font-sans-clean text-xs uppercase tracking-widest text-[#FFD700] font-bold mb-2">
+                Reel #{String(activeReel.id || activeModalIndex + 1).padStart(2, '0')} · {activeReel.duration}
+              </span>
+              <h4 className="font-heading-devanagari text-xl sm:text-2xl font-bold text-[#FFF8E7] leading-snug">
+                {activeReel.title}
+              </h4>
+              {activeReel.recordedAt && (
+                <p className="font-sans-clean text-xs text-amber-200/80 mt-1">
+                  {activeReel.recordedAt}
+                </p>
+              )}
+              <p className="font-serif italic text-xs sm:text-sm text-stone-300/85 max-w-xs mt-2">
+                Video link pending — upload the reel and paste its URL in wedding-config.json to play full screen here.
+              </p>
+            </div>
+          )}
         </div>
+      </div>
 
-        {/* 3. Dedicated Bottom Control Bar (Outside video frame — always visible & clickable on mobile) */}
+      {/* 3. Dedicated Bottom Control Bar (Outside video frame — always visible & clickable on mobile) */}
+      {isModalOpen && (
         <div className="shrink-0 w-full bg-black border-t border-white/10 px-3 sm:px-6 py-2.5 flex flex-col items-center gap-2 z-20">
           <div className="text-center w-full truncate px-2">
             <span className="font-serif italic text-xs sm:text-sm text-[#FFF8E7]">
@@ -572,8 +641,9 @@ export default function WeddingReels({ reels = [], photos = [], onVideoPlayChang
             </button>
           </div>
         </div>
-      </div>
-    ) : null;
+      )}
+    </div>
+  );
 
   return (
     <div id="reels" className="relative max-w-6xl mx-auto">
@@ -772,10 +842,8 @@ export default function WeddingReels({ reels = [], photos = [], onVideoPlayChang
         </div>
       </motion.div>
 
-      {/* Portal Fullscreen Overlay onto document.body so it sits cleanly above all site UI */}
-      {typeof document !== 'undefined' && fullscreenOverlay
-        ? createPortal(fullscreenOverlay, document.body)
-        : null}
+      {/* Pre-warmed Persistent Portal Overlay onto document.body */}
+      {typeof document !== 'undefined' ? createPortal(persistentPortalOverlay, document.body) : null}
     </div>
   );
 }
