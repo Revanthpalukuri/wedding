@@ -1,8 +1,20 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Play, X, ChevronLeft, ChevronRight, Film, Sparkles, Clock, Maximize2, Minimize2 } from 'lucide-react';
-import { getYouTubeId, getYouTubeEmbedUrl, isDirectVideoUrl } from '../utils/config';
+import { motion } from 'framer-motion';
+import {
+  Play,
+  X,
+  ChevronLeft,
+  ChevronRight,
+  Film,
+  Sparkles,
+  Clock,
+  Maximize2,
+  Minimize2,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import { getYouTubeId, isDirectVideoUrl } from '../utils/config';
 import { triggerHaptic } from '../utils/haptics';
 
 // Dynamically load the 14 compressed WebP reel poster frames extracted from Marriage Reels
@@ -44,18 +56,30 @@ function ReelPosterImage({ reel, index, fallbackUrl }) {
 
 /**
  * Interactive 14-Reel Vertical (9:16) Celebration Carousel + True Fullscreen Portal Player.
- * - Mounted via createPortal(..., document.body) so it escapes all parent overflow/z-index traps on mobile.
- * - Pure solid black fullscreen background with dedicated non-overlapping Top (Close) & Bottom (Prev / Close / Next) bars.
+ * - Uses persistent YouTube IFrame API (mute=1 autoplay on mobile so reels start playing
+ *   automatically without a second tap, with instant unmute button & audio sync on Next/Prev).
+ * - Mounted via createPortal(..., document.body) at z-[100000] with dedicated Top & Bottom
+ *   controls outside the iframe so Close / Previous / Next are always visible and clickable.
  */
 export default function WeddingReels({ reels = [], photos = [], onVideoPlayChange }) {
   const [activeCategory, setActiveCategory] = useState('All');
   const [sortMode, setSortMode] = useState('ceremony'); // 'ceremony' | 'chronological'
   const [activeModalIndex, setActiveModalIndex] = useState(null);
   const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
+  const [isReelMuted, setIsReelMuted] = useState(true);
+
   const trackRef = useRef(null);
   const modalContainerRef = useRef(null);
+  const ytHostRef = useRef(null);
+  const ytPlayerRef = useRef(null);
+  const videoElRef = useRef(null);
+  const isReelMutedRef = useRef(true);
   const touchStartXRef = useRef(null);
   const touchEndXRef = useRef(null);
+
+  useEffect(() => {
+    isReelMutedRef.current = isReelMuted;
+  }, [isReelMuted]);
 
   const categories = useMemo(() => {
     const unique = Array.from(new Set(reels.map((r) => r.category).filter(Boolean)));
@@ -91,7 +115,7 @@ export default function WeddingReels({ reels = [], photos = [], onVideoPlayChang
   const activeYouTubeId = !activeDirectVideo ? getYouTubeId(activeReel?.url) : '';
   const isPlayableActive = Boolean(activeReel?.isAvailable && (activeDirectVideo || activeYouTubeId));
 
-  // Lock page scroll & pause music + hide background snow whenever fullscreen reel modal is open
+  // Lock page scroll & pause background Shehnai music + hide snow whenever fullscreen reel modal is open
   useEffect(() => {
     const isOpen = activeModalIndex !== null;
     if (isOpen) {
@@ -110,6 +134,168 @@ export default function WeddingReels({ reels = [], photos = [], onVideoPlayChang
     };
   }, [activeModalIndex, isPlayableActive, onVideoPlayChange]);
 
+  // Persistent YouTube Player inside fullscreen modal for automatic mobile start & seamless Next/Prev switching
+  useEffect(() => {
+    const isOpen = activeModalIndex !== null;
+
+    // Clean up player when modal closes
+    if (!isOpen) {
+      if (ytPlayerRef.current) {
+        try {
+          ytPlayerRef.current.destroy();
+        } catch (_) {}
+        ytPlayerRef.current = null;
+      }
+      if (ytHostRef.current) {
+        ytHostRef.current.innerHTML = '';
+      }
+      return;
+    }
+
+    // If switched to a "Coming Soon" or direct MP4 reel, pause any existing YT player
+    if (!isPlayableActive || activeDirectVideo || !activeYouTubeId) {
+      if (ytPlayerRef.current && typeof ytPlayerRef.current.pauseVideo === 'function') {
+        try {
+          ytPlayerRef.current.pauseVideo();
+        } catch (_) {}
+      }
+      return;
+    }
+
+    // Reuse existing YT player seamlessly when navigating Next/Prev
+    if (ytPlayerRef.current && typeof ytPlayerRef.current.loadVideoById === 'function') {
+      try {
+        ytPlayerRef.current.loadVideoById(activeYouTubeId);
+        if (isReelMutedRef.current) {
+          ytPlayerRef.current.mute();
+        } else {
+          ytPlayerRef.current.unMute();
+          ytPlayerRef.current.setVolume(100);
+        }
+        ytPlayerRef.current.playVideo();
+      } catch (_) {}
+      return;
+    }
+
+    // Otherwise initialize a fresh persistent YT.Player (starts muted so iOS/Android always autoplay!)
+    let cancelled = false;
+    let pollTimer = null;
+
+    const createPlayer = () => {
+      if (cancelled || !ytHostRef.current || ytPlayerRef.current || !window.YT?.Player) return;
+
+      const mountTarget = document.createElement('div');
+      mountTarget.style.width = '100%';
+      mountTarget.style.height = '100%';
+      ytHostRef.current.innerHTML = '';
+      ytHostRef.current.appendChild(mountTarget);
+
+      const isCoarsePointer =
+        typeof window !== 'undefined' &&
+        window.matchMedia &&
+        window.matchMedia('(pointer: coarse)').matches;
+
+      ytPlayerRef.current = new window.YT.Player(mountTarget, {
+        width: '100%',
+        height: '100%',
+        videoId: activeYouTubeId,
+        playerVars: {
+          autoplay: 1,
+          mute: 1, // Required by iOS Safari & Android Chrome for automatic playback on open
+          playsinline: 1,
+          rel: 0,
+          modestbranding: 1,
+          fs: 0,
+          controls: 1,
+          enablejsapi: 1,
+          origin: typeof window !== 'undefined' ? window.location.origin : '',
+        },
+        events: {
+          onReady: (event) => {
+            if (cancelled) return;
+            try {
+              event.target.mute();
+              event.target.playVideo();
+
+              // On desktop browsers, automatically try unmuting cleanly after playback starts
+              if (!isCoarsePointer) {
+                setTimeout(() => {
+                  if (cancelled) return;
+                  try {
+                    event.target.unMute();
+                    event.target.setVolume(100);
+                    event.target.playVideo();
+                    setTimeout(() => {
+                      if (cancelled) return;
+                      try {
+                        const state = event.target.getPlayerState();
+                        if (state === 1 && !event.target.isMuted()) {
+                          setIsReelMuted(false);
+                        } else {
+                          event.target.mute();
+                          event.target.playVideo();
+                          setIsReelMuted(true);
+                        }
+                      } catch (_) {}
+                    }, 350);
+                  } catch (_) {}
+                }, 250);
+              } else {
+                setIsReelMuted(true);
+              }
+            } catch (_) {}
+          },
+          onStateChange: (event) => {
+            if (cancelled) return;
+            // Sync sound state if user taps YouTube's own unmute button
+            if (event.data === 1) {
+              try {
+                const muted = event.target.isMuted();
+                setIsReelMuted(Boolean(muted));
+              } catch (_) {}
+            }
+          },
+        },
+      });
+    };
+
+    if (!window.YT?.Player) {
+      if (!document.querySelector('script[src*="youtube.com/iframe_api"]')) {
+        const tag = document.createElement('script');
+        tag.src = 'https://www.youtube.com/iframe_api';
+        document.head.appendChild(tag);
+      }
+      pollTimer = setInterval(() => {
+        if (window.YT?.Player) {
+          clearInterval(pollTimer);
+          createPlayer();
+        }
+      }, 80);
+    } else {
+      createPlayer();
+    }
+
+    return () => {
+      cancelled = true;
+      if (pollTimer) clearInterval(pollTimer);
+    };
+  }, [activeModalIndex, activeYouTubeId, activeDirectVideo, isPlayableActive]);
+
+  // Direct MP4 mobile autoplay fallback (try with sound first; fallback to muted autoplay if blocked)
+  useEffect(() => {
+    if (!activeDirectVideo || !videoElRef.current) return;
+    const vid = videoElRef.current;
+    vid.muted = isReelMutedRef.current;
+    const attemptPlay = vid.play();
+    if (attemptPlay && typeof attemptPlay.catch === 'function') {
+      attemptPlay.catch(() => {
+        vid.muted = true;
+        setIsReelMuted(true);
+        vid.play().catch(() => {});
+      });
+    }
+  }, [activeDirectVideo, activeReel?.url]);
+
   // Track browser fullscreen state changes cleanly
   useEffect(() => {
     const handleFsChange = () => {
@@ -121,6 +307,7 @@ export default function WeddingReels({ reels = [], photos = [], onVideoPlayChang
 
   const openModal = (idx) => {
     triggerHaptic('medium');
+    setIsReelMuted(true);
     setActiveModalIndex(idx);
   };
 
@@ -133,6 +320,32 @@ export default function WeddingReels({ reels = [], photos = [], onVideoPlayChang
     }
     setActiveModalIndex(null);
   }, []);
+
+  const toggleSound = () => {
+    triggerHaptic('light');
+    const nextMuted = !isReelMuted;
+    setIsReelMuted(nextMuted);
+
+    if (activeDirectVideo && videoElRef.current) {
+      videoElRef.current.muted = nextMuted;
+      if (!nextMuted) {
+        videoElRef.current.play().catch(() => {});
+      }
+      return;
+    }
+
+    if (ytPlayerRef.current) {
+      try {
+        if (nextMuted) {
+          ytPlayerRef.current.mute();
+        } else {
+          ytPlayerRef.current.unMute();
+          ytPlayerRef.current.setVolume(100);
+          ytPlayerRef.current.playVideo();
+        }
+      } catch (_) {}
+    }
+  };
 
   const toggleNativeFullscreen = () => {
     const el = modalContainerRef.current;
@@ -205,7 +418,7 @@ export default function WeddingReels({ reels = [], photos = [], onVideoPlayChang
           paddingBottom: 'env(safe-area-inset-bottom)',
         }}
       >
-        {/* 1. Dedicated Top Control Bar (Outside iframe, 100% visible & clickable on all mobile devices) */}
+        {/* 1. Dedicated Top Control Bar (Outside video frame — always visible & clickable) */}
         <div className="shrink-0 w-full bg-black border-b border-white/10 px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2 z-20">
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-900 border border-[#FFD700]/60 text-[#FFD700] font-sans-clean text-[11px] sm:text-xs font-bold tracking-wider truncate">
             <Film className="w-3.5 h-3.5 shrink-0" />
@@ -215,6 +428,31 @@ export default function WeddingReels({ reels = [], photos = [], onVideoPlayChang
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {isPlayableActive && (
+              <button
+                type="button"
+                onClick={toggleSound}
+                aria-label={isReelMuted ? 'Unmute reel sound' : 'Mute reel sound'}
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border font-sans-clean text-[11px] sm:text-xs font-bold uppercase tracking-wider cursor-pointer transition-all active:scale-95 touch-manipulation ${
+                  isReelMuted
+                    ? 'bg-[#FFD700] border-[#FFD700] text-[#2A0305] animate-pulse shadow-[0_0_12px_rgba(255,215,0,0.6)]'
+                    : 'bg-zinc-900 border-[#D4AF37]/70 text-[#FFD700]'
+                }`}
+              >
+                {isReelMuted ? (
+                  <>
+                    <VolumeX className="w-3.5 h-3.5" />
+                    <span>Tap for Sound</span>
+                  </>
+                ) : (
+                  <>
+                    <Volume2 className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Sound On</span>
+                  </>
+                )}
+              </button>
+            )}
+
             <button
               type="button"
               onClick={toggleNativeFullscreen}
@@ -237,33 +475,36 @@ export default function WeddingReels({ reels = [], photos = [], onVideoPlayChang
           </div>
         </div>
 
-        {/* 2. Pure Fullscreen Video Stage (Solid Black Background, Maximum Height/Width) */}
+        {/* 2. Pure Fullscreen Video Stage (Solid Black Background, Auto-Playing) */}
         <div className="flex-1 min-h-0 w-full bg-black flex items-center justify-center relative overflow-hidden">
-          <div className="w-full h-full sm:w-auto sm:h-full sm:aspect-[9/16] sm:max-w-full bg-black flex items-center justify-center">
-            {isPlayableActive ? (
-              activeDirectVideo ? (
-                <video
-                  key={activeReel.url}
-                  src={activeReel.url}
-                  controls
-                  autoPlay
-                  playsInline
-                  className="w-full h-full object-contain bg-black"
-                />
-              ) : (
-                <iframe
-                  key={activeYouTubeId}
-                  src={getYouTubeEmbedUrl(
-                    activeReel.url,
-                    'autoplay=1&mute=0&playsinline=1&rel=0&modestbranding=1&fs=0&enablejsapi=1'
-                  )}
-                  title={activeReel.title}
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                  className="w-full h-full border-0 bg-black"
-                />
-              )
-            ) : (
-              <div className="w-full h-full flex flex-col items-center justify-center text-center p-6 bg-black">
+          <div className="w-full h-full sm:w-auto sm:h-full sm:aspect-[9/16] sm:max-w-full bg-black relative flex items-center justify-center">
+            {/* Persistent YouTube Player Host (kept mounted at full size; avoids display:none iframe glitches) */}
+            <div
+              ref={ytHostRef}
+              className={`w-full h-full bg-black ${
+                isPlayableActive && !activeDirectVideo
+                  ? 'opacity-100 pointer-events-auto'
+                  : 'opacity-0 pointer-events-none absolute inset-0'
+              }`}
+            />
+
+            {/* Direct MP4 Player when direct file URL is configured */}
+            {isPlayableActive && activeDirectVideo && (
+              <video
+                ref={videoElRef}
+                key={activeReel.url}
+                src={activeReel.url}
+                controls
+                autoPlay
+                playsInline
+                muted={isReelMuted}
+                className="w-full h-full object-contain bg-black relative z-10"
+              />
+            )}
+
+            {/* Coming Soon screen (Solid Black, No extra background artwork) */}
+            {!isPlayableActive && (
+              <div className="w-full h-full flex flex-col items-center justify-center text-center p-6 bg-black relative z-10">
                 <div className="w-16 h-16 rounded-full bg-zinc-900 border-2 border-[#FFD700] flex items-center justify-center mb-3">
                   <Film className="w-7 h-7 text-[#FFD700]" />
                 </div>
@@ -286,7 +527,7 @@ export default function WeddingReels({ reels = [], photos = [], onVideoPlayChang
           </div>
         </div>
 
-        {/* 3. Dedicated Bottom Control Bar (Outside iframe, always clickable on mobile: Prev / Close / Next) */}
+        {/* 3. Dedicated Bottom Control Bar (Outside video frame — always visible & clickable on mobile) */}
         <div className="shrink-0 w-full bg-black border-t border-white/10 px-3 sm:px-6 py-2.5 flex flex-col items-center gap-2 z-20">
           <div className="text-center w-full truncate px-2">
             <span className="font-serif italic text-xs sm:text-sm text-[#FFF8E7]">
