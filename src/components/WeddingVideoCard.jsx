@@ -93,14 +93,26 @@ export default function WeddingVideoCard({
       {/* Prominent Gold-Bordered 16:9 Video Box (Clearly Identifiable, Zero Background Image) */}
       <div className="relative w-full aspect-video rounded-xl sm:rounded-2xl overflow-hidden border-2 border-[#D4AF37] ring-1 ring-[#FFD700]/30 bg-black shadow-2xl">
         {hasPlayableVideo && isPlaying ? (
-          <iframe
-            src={youtubeEmbedUrl}
-            title={video.title}
-            loading="lazy"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-            allowFullScreen
-            className="w-full h-full border-0"
-          />
+          <>
+            <iframe
+              src={youtubeEmbedUrl}
+              title={video.title}
+              loading="lazy"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowFullScreen
+              className="w-full h-full border-0"
+            />
+            {/* Always-Visible Floating Close Button After Opening */}
+            <button
+              type="button"
+              onClick={handleCloseVideo}
+              aria-label={`Close ${video.title}`}
+              className="absolute top-2 right-2 sm:top-3 sm:right-3 z-20 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#3A0303]/95 hover:bg-[#580B1A] border border-[#FFD700] text-[#FFD700] font-sans-clean text-[9px] sm:text-xs font-bold uppercase tracking-wider shadow-lg backdrop-blur-xs cursor-pointer transition-transform active:scale-95"
+            >
+              <X className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+              <span>Close</span>
+            </button>
+          </>
         ) : hasPlayableVideo ? (
           /* Clean Video Poster with Clear Centered "Watch Film" Button */
           <button

@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Camera, Film } from 'lucide-react';
 import { weddingConfig } from '../utils/config';
 import { triggerHaptic } from '../utils/haptics';
 import WeddingVideoCard from './WeddingVideoCard';
+import WeddingReels from './WeddingReels';
 import galleryTempleBg from '../images/gallery/gallery_temple_bg.webp';
 import damaskPattern from '../images/gallery/damask_pattern.webp';
 
@@ -263,7 +264,14 @@ export default function Gallery({ onVideoPlayChange }) {
           </div>
         </div>
 
-        {/* SECTION 2: Animated Horizontal Moments of Love Carousel */}
+        {/* SECTION 2: 13 Celebration Reels Carousel + Vertical Player Modal */}
+        <WeddingReels
+          reels={weddingConfig.reels}
+          photos={preWeddingPhotos}
+          onVideoPlayChange={onVideoPlayChange}
+        />
+
+        {/* SECTION 3: Animated Horizontal Moments of Love Carousel */}
         <div className="relative max-w-6xl mx-auto">
           {/* Header matching animated style */}
           <div className="text-center mb-6">

@@ -32,6 +32,11 @@ export function getYouTubeEmbedUrl(urlOrId, params = '') {
   return `https://www.youtube.com/embed/${id}${fullParams ? `?${fullParams}` : ''}`;
 }
 
+export function isDirectVideoUrl(url) {
+  if (!url) return false;
+  return /\.(mp4|webm|mov|m4v)(\?.*)?$/i.test(String(url).trim());
+}
+
 export const weddingConfig = {
   couple: configData.couple || {
     groom: 'Vivek',
@@ -132,6 +137,22 @@ export const weddingConfig = {
       ...(configData.videos?.preWedding2 || {}),
     },
   },
+  reels: Array.isArray(configData.reels) ? configData.reels : [
+    { id: 1, title: 'Engagement Moments', category: 'Engagement', sourceFile: 'Enagagement.MOV', recordedAt: 'Dec 19 • 04:47 PM', duration: '0:43', isAvailable: false, url: '' },
+    { id: 2, title: 'Satyanarayana Swamy Vratam I', category: 'Vratam', sourceFile: 'vratam.MOV', recordedAt: 'Dec 17 • 01:12 PM', duration: '0:45', isAvailable: false, url: '' },
+    { id: 3, title: 'Satyanarayana Swamy Vratam II', category: 'Vratam', sourceFile: 'Vratam1.MOV', recordedAt: 'Dec 22 • 01:29 PM', duration: '0:48', isAvailable: false, url: '' },
+    { id: 4, title: 'Haldi Celebrations I', category: 'Haldi', sourceFile: 'Haldi.MOV', recordedAt: 'Dec 20 • 10:18 AM', duration: '0:35', isAvailable: false, url: '' },
+    { id: 5, title: 'Haldi Celebrations II', category: 'Haldi', sourceFile: 'Haldi1.MOV', recordedAt: 'Dec 23 • 01:46 PM', duration: '0:54', isAvailable: false, url: '' },
+    { id: 6, title: 'Pellikuthuru Ceremony', category: 'Pellikuthuru', sourceFile: 'Pellikturu.MOV', recordedAt: 'Dec 21 • 11:54 AM', duration: '0:42', isAvailable: false, url: '' },
+    { id: 7, title: 'Grand Entrance I', category: 'Entrance', sourceFile: 'Entrance2.MOV', recordedAt: 'Dec 20 • 10:11 AM', duration: '0:31', isAvailable: false, url: '' },
+    { id: 8, title: 'Grand Entrance II', category: 'Entrance', sourceFile: 'Entrance1.MOV', recordedAt: 'Dec 20 • 03:43 PM', duration: '0:36', isAvailable: false, url: '' },
+    { id: 9, title: 'Grand Entrance III', category: 'Entrance', sourceFile: 'Entrance.MOV', recordedAt: 'Dec 21 • 11:51 AM', duration: '0:36', isAvailable: false, url: '' },
+    { id: 10, title: 'Pelli Sacred Rituals I', category: 'Pelli', sourceFile: 'Marriage1.MOV', recordedAt: 'Dec 20 • 03:36 PM', duration: '0:38', isAvailable: false, url: '' },
+    { id: 11, title: 'Pelli Sacred Rituals II', category: 'Pelli', sourceFile: 'Marriage.MOV', recordedAt: 'Dec 21 • 03:08 PM', duration: '0:52', isAvailable: false, url: '' },
+    { id: 12, title: 'Reception Highlights I', category: 'Reception', sourceFile: 'Reception2.MOV', recordedAt: 'Dec 22 • 06:53 AM', duration: '0:43', isAvailable: false, url: '' },
+    { id: 13, title: 'Reception Highlights II', category: 'Reception', sourceFile: 'Reception1.MOV', recordedAt: 'Dec 22 • 07:42 AM', duration: '0:31', isAvailable: false, url: '' },
+    { id: 14, title: 'Reception Highlights III', category: 'Reception', sourceFile: 'Reception.MOV', recordedAt: 'Dec 22 • 08:26 AM', duration: '0:43', isAvailable: false, url: '' },
+  ],
   backgroundMusicUrl: configData.backgroundMusicUrl || 'https://www.youtube.com/watch?v=m-RiOAOfCGs',
 };
 
