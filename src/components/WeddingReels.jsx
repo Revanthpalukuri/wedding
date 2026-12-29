@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Play, X, ChevronLeft, ChevronRight, Film, Sparkles, Clock, Maximize2 } from 'lucide-react';
+import { Play, X, ChevronLeft, ChevronRight, Film, Sparkles, Clock, Maximize2, Minimize2 } from 'lucide-react';
 import { getYouTubeId, getYouTubeEmbedUrl, isDirectVideoUrl } from '../utils/config';
 import { triggerHaptic } from '../utils/haptics';
 
@@ -42,15 +43,15 @@ function ReelPosterImage({ reel, index, fallbackUrl }) {
 }
 
 /**
- * Interactive 14-Reel Vertical (9:16) Celebration Carousel + True Fullscreen Theater Modal.
- * - Uses genuine thumbnails extracted from Marriage Reels arranged by ceremony & timestamp
- * - Opens in true fullscreen (100vw x 100dvh on mobile, full-height stage on desktop)
- * - Always keeps a prominent Close button visible after opening, plus Prev/Next controls
+ * Interactive 14-Reel Vertical (9:16) Celebration Carousel + True Fullscreen Portal Player.
+ * - Mounted via createPortal(..., document.body) so it escapes all parent overflow/z-index traps on mobile.
+ * - Pure solid black fullscreen background with dedicated non-overlapping Top (Close) & Bottom (Prev / Close / Next) bars.
  */
 export default function WeddingReels({ reels = [], photos = [], onVideoPlayChange }) {
   const [activeCategory, setActiveCategory] = useState('All');
   const [sortMode, setSortMode] = useState('ceremony'); // 'ceremony' | 'chronological'
   const [activeModalIndex, setActiveModalIndex] = useState(null);
+  const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
   const trackRef = useRef(null);
   const modalContainerRef = useRef(null);
   const touchStartXRef = useRef(null);
@@ -64,7 +65,6 @@ export default function WeddingReels({ reels = [], photos = [], onVideoPlayChang
   const orderedReels = useMemo(() => {
     const indexed = reels.map((r, idx) => ({ ...r, _originalIdx: idx }));
     if (sortMode === 'chronological') {
-      // Chronological sort by date/time string (Dec 17 .. Dec 23)
       const parseStamp = (str = '') => {
         const m = String(str).match(/Dec\s+(\d+)\s*•\s*(\d+):(\d+)\s*(AM|PM)/i);
         if (!m) return 0;
@@ -91,21 +91,33 @@ export default function WeddingReels({ reels = [], photos = [], onVideoPlayChang
   const activeYouTubeId = !activeDirectVideo ? getYouTubeId(activeReel?.url) : '';
   const isPlayableActive = Boolean(activeReel?.isAvailable && (activeDirectVideo || activeYouTubeId));
 
-  // Lock body scroll & pause music + hide background snow whenever any reel modal is open
+  // Lock page scroll & pause music + hide background snow whenever fullscreen reel modal is open
   useEffect(() => {
     const isOpen = activeModalIndex !== null;
     if (isOpen) {
+      document.documentElement.style.overflow = 'hidden';
       document.body.style.overflow = 'hidden';
     } else {
+      document.documentElement.style.overflow = '';
       document.body.style.overflow = '';
     }
     onVideoPlayChange?.('weddingReels', Boolean(isOpen && isPlayableActive));
 
     return () => {
+      document.documentElement.style.overflow = '';
       document.body.style.overflow = '';
       onVideoPlayChange?.('weddingReels', false);
     };
   }, [activeModalIndex, isPlayableActive, onVideoPlayChange]);
+
+  // Track browser fullscreen state changes cleanly
+  useEffect(() => {
+    const handleFsChange = () => {
+      setIsNativeFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', handleFsChange);
+    return () => document.removeEventListener('fullscreenchange', handleFsChange);
+  }, []);
 
   const openModal = (idx) => {
     triggerHaptic('medium');
@@ -122,7 +134,7 @@ export default function WeddingReels({ reels = [], photos = [], onVideoPlayChang
     setActiveModalIndex(null);
   }, []);
 
-  const enterNativeFullscreen = () => {
+  const toggleNativeFullscreen = () => {
     const el = modalContainerRef.current;
     if (!el) return;
     if (document.fullscreenElement) {
@@ -179,6 +191,148 @@ export default function WeddingReels({ reels = [], photos = [], onVideoPlayChang
   };
 
   if (!reels || reels.length === 0) return null;
+
+  const fullscreenOverlay =
+    activeModalIndex !== null && activeReel ? (
+      <div
+        ref={modalContainerRef}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        className="fixed inset-0 z-[100000] bg-black w-screen h-[100dvh] flex flex-col overflow-hidden select-none"
+        style={{
+          paddingTop: 'env(safe-area-inset-top)',
+          paddingBottom: 'env(safe-area-inset-bottom)',
+        }}
+      >
+        {/* 1. Dedicated Top Control Bar (Outside iframe, 100% visible & clickable on all mobile devices) */}
+        <div className="shrink-0 w-full bg-black border-b border-white/10 px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2 z-20">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-900 border border-[#FFD700]/60 text-[#FFD700] font-sans-clean text-[11px] sm:text-xs font-bold tracking-wider truncate">
+            <Film className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">
+              {activeModalIndex + 1} / {filteredReels.length} · {activeReel.category}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={toggleNativeFullscreen}
+              aria-label={isNativeFullscreen ? 'Exit browser fullscreen' : 'Enter browser fullscreen'}
+              title={isNativeFullscreen ? 'Exit Fullscreen' : 'Browser Fullscreen'}
+              className="hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-[#D4AF37]/70 text-[#FFD700] cursor-pointer transition-transform active:scale-95"
+            >
+              {isNativeFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={closeModal}
+              aria-label="Close fullscreen reel"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#660B14] hover:bg-[#8B0000] border-2 border-[#FFD700] text-[#FFF8E7] font-sans-clean text-xs font-extrabold uppercase tracking-wider shadow-lg active:scale-95 cursor-pointer touch-manipulation"
+            >
+              <X className="w-4 h-4 text-[#FFD700] stroke-[2.5]" />
+              <span>Close</span>
+            </button>
+          </div>
+        </div>
+
+        {/* 2. Pure Fullscreen Video Stage (Solid Black Background, Maximum Height/Width) */}
+        <div className="flex-1 min-h-0 w-full bg-black flex items-center justify-center relative overflow-hidden">
+          <div className="w-full h-full sm:w-auto sm:h-full sm:aspect-[9/16] sm:max-w-full bg-black flex items-center justify-center">
+            {isPlayableActive ? (
+              activeDirectVideo ? (
+                <video
+                  key={activeReel.url}
+                  src={activeReel.url}
+                  controls
+                  autoPlay
+                  playsInline
+                  className="w-full h-full object-contain bg-black"
+                />
+              ) : (
+                <iframe
+                  key={activeYouTubeId}
+                  src={getYouTubeEmbedUrl(
+                    activeReel.url,
+                    'autoplay=1&mute=0&playsinline=1&rel=0&modestbranding=1&fs=0&enablejsapi=1'
+                  )}
+                  title={activeReel.title}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  className="w-full h-full border-0 bg-black"
+                />
+              )
+            ) : (
+              <div className="w-full h-full flex flex-col items-center justify-center text-center p-6 bg-black">
+                <div className="w-16 h-16 rounded-full bg-zinc-900 border-2 border-[#FFD700] flex items-center justify-center mb-3">
+                  <Film className="w-7 h-7 text-[#FFD700]" />
+                </div>
+                <span className="px-3.5 py-1 rounded-full bg-zinc-900 border border-[#FFD700]/60 font-sans-clean text-xs uppercase tracking-widest text-[#FFD700] font-bold mb-2">
+                  Reel #{String(activeReel.id || activeModalIndex + 1).padStart(2, '0')} · {activeReel.duration}
+                </span>
+                <h4 className="font-heading-devanagari text-xl sm:text-2xl font-bold text-[#FFF8E7] leading-snug">
+                  {activeReel.title}
+                </h4>
+                {activeReel.recordedAt && (
+                  <p className="font-sans-clean text-xs text-amber-200/80 mt-1">
+                    {activeReel.recordedAt}
+                  </p>
+                )}
+                <p className="font-serif italic text-xs sm:text-sm text-stone-300/85 max-w-xs mt-2">
+                  Video link pending — upload the reel and paste its URL in wedding-config.json to play full screen here.
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* 3. Dedicated Bottom Control Bar (Outside iframe, always clickable on mobile: Prev / Close / Next) */}
+        <div className="shrink-0 w-full bg-black border-t border-white/10 px-3 sm:px-6 py-2.5 flex flex-col items-center gap-2 z-20">
+          <div className="text-center w-full truncate px-2">
+            <span className="font-serif italic text-xs sm:text-sm text-[#FFF8E7]">
+              {activeReel.title}
+            </span>
+            {activeReel.recordedAt && (
+              <span className="font-sans-clean text-[10px] sm:text-xs text-[#FFD700]/80 ml-2">
+                ({activeReel.recordedAt})
+              </span>
+            )}
+          </div>
+
+          <div className="w-full max-w-md flex items-center justify-between sm:justify-center gap-2 sm:gap-3">
+            <button
+              type="button"
+              onClick={prevReel}
+              aria-label="Previous reel"
+              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1 px-3 sm:px-4 py-2 rounded-full bg-zinc-900 hover:bg-zinc-800 border border-[#D4AF37] text-[#FFD700] font-sans-clean text-xs font-bold shadow-md active:scale-95 cursor-pointer touch-manipulation"
+            >
+              <ChevronLeft className="w-4 h-4 shrink-0" />
+              <span>Previous</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={closeModal}
+              aria-label="Close video and return"
+              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1 px-3 sm:px-4 py-2 rounded-full bg-[#660B14] hover:bg-[#8B0000] border border-[#FFD700] text-[#FFF8E7] font-sans-clean text-xs font-bold shadow-md active:scale-95 cursor-pointer touch-manipulation"
+            >
+              <X className="w-4 h-4 text-[#FFD700] shrink-0" />
+              <span>Close</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={nextReel}
+              aria-label="Next reel"
+              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1 px-3 sm:px-4 py-2 rounded-full royal-gold-button font-sans-clean text-xs font-extrabold shadow-md active:scale-95 cursor-pointer touch-manipulation"
+            >
+              <span>Next</span>
+              <ChevronRight className="w-4 h-4 shrink-0" />
+            </button>
+          </div>
+        </div>
+      </div>
+    ) : null;
 
   return (
     <div id="reels" className="relative max-w-6xl mx-auto">
@@ -377,163 +531,10 @@ export default function WeddingReels({ reels = [], photos = [], onVideoPlayChang
         </div>
       </motion.div>
 
-      {/* True Fullscreen Vertical 9:16 Theater Overlay */}
-      <AnimatePresence>
-        {activeModalIndex !== null && activeReel && (
-          <motion.div
-            ref={modalContainerRef}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onTouchStart={handleTouchStart}
-            onTouchMove={handleTouchMove}
-            onTouchEnd={handleTouchEnd}
-            className="fixed inset-0 z-[9999] bg-black w-screen h-[100dvh] flex items-center justify-center overflow-hidden select-none"
-          >
-            {/* Fullscreen Player Frame: 100% edge-to-edge on mobile, full 100dvh vertical on desktop */}
-            <div className="relative w-full h-full sm:w-auto sm:aspect-[9/16] sm:max-w-full bg-[#120102] overflow-hidden sm:border-x-2 sm:border-[#D4AF37]/75 shadow-2xl">
-              {isPlayableActive ? (
-                activeDirectVideo ? (
-                  <video
-                    key={activeReel.url}
-                    src={activeReel.url}
-                    controls
-                    autoPlay
-                    playsInline
-                    className="w-full h-full object-contain bg-black"
-                  />
-                ) : (
-                  <iframe
-                    key={activeYouTubeId}
-                    src={getYouTubeEmbedUrl(
-                      activeReel.url,
-                      'autoplay=1&mute=0&playsinline=1&rel=0&modestbranding=1&enablejsapi=1'
-                    )}
-                    title={activeReel.title}
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                    allowFullScreen
-                    className="w-full h-full border-0"
-                  />
-                )
-              ) : (
-                <div className="relative w-full h-full flex flex-col items-center justify-center text-center p-6 bg-gradient-to-b from-[#3A0303] via-[#210202] to-[#120102]">
-                  <ReelPosterImage
-                    reel={activeReel}
-                    index={activeReel._originalIdx}
-                    fallbackUrl={
-                      photos.length > 0
-                        ? photos[(activeReel.id - 1) % photos.length]?.url
-                        : '/images/pre_wedding/prewedding_1.jpg'
-                    }
-                  />
-                  <div className="absolute inset-0 bg-black/75 backdrop-blur-[2px]" />
-
-                  <div className="relative z-10 flex flex-col items-center gap-3">
-                    <div className="w-16 h-16 rounded-full bg-[#3A0303] border-2 border-[#FFD700] flex items-center justify-center shadow-[0_0_24px_rgba(255,215,0,0.45)]">
-                      <Film className="w-7 h-7 text-[#FFD700]" />
-                    </div>
-                    <span className="px-3.5 py-1 rounded-full bg-[#D4AF37]/20 border border-[#FFD700]/70 font-sans-clean text-xs uppercase tracking-widest text-[#FFD700] font-bold">
-                      Reel #{String(activeReel.id || activeModalIndex + 1).padStart(2, '0')} · {activeReel.duration}
-                    </span>
-                    <h4 className="font-heading-devanagari text-2xl font-bold text-[#FFF8E7] leading-snug">
-                      {activeReel.title}
-                    </h4>
-                    {activeReel.recordedAt && (
-                      <p className="font-sans-clean text-xs text-amber-200/80">
-                        {activeReel.recordedAt}
-                      </p>
-                    )}
-                    <p className="font-serif italic text-sm text-stone-200/90 max-w-xs mt-1">
-                      Video link pending — upload the reel and set its URL in wedding-config.json to stream full screen here!
-                    </p>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Always-Visible Floating Top Bar Over Fullscreen Reel */}
-            <div
-              className="fixed top-0 inset-x-0 z-50 px-3 sm:px-6 pt-3 sm:pt-5 pb-6 bg-gradient-to-b from-black/85 via-black/40 to-transparent flex items-center justify-between gap-2 pointer-events-none"
-              style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}
-            >
-              <div className="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#3A0303]/90 border border-[#FFD700]/80 text-[#FFD700] font-sans-clean text-[11px] sm:text-xs font-bold tracking-wider shadow-lg backdrop-blur-md">
-                <Film className="w-3.5 h-3.5" />
-                <span>
-                  {activeModalIndex + 1} / {filteredReels.length} · {activeReel.category}
-                </span>
-              </div>
-
-              <div className="pointer-events-auto flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={enterNativeFullscreen}
-                  aria-label="Toggle browser fullscreen"
-                  title="Toggle Browser Fullscreen"
-                  className="hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#3A0303]/90 hover:bg-[#580B1A] border border-[#D4AF37] text-[#FFD700] shadow-lg backdrop-blur-md cursor-pointer transition-transform active:scale-95"
-                >
-                  <Maximize2 className="w-4 h-4" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={closeModal}
-                  aria-label="Close fullscreen reel"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#580B1A]/95 hover:bg-[#780D23] border-2 border-[#FFD700] text-[#FFD700] font-sans-clean text-xs font-bold uppercase tracking-wider shadow-[0_4px_20px_rgba(0,0,0,0.85)] backdrop-blur-md transition-transform active:scale-95 cursor-pointer"
-                >
-                  <X className="w-4 h-4 stroke-[2.5]" />
-                  <span>Close</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Always-Visible Floating Bottom Bar Over Fullscreen Reel (Title + Close + Next/Prev) */}
-            <div
-              className="fixed bottom-0 inset-x-0 z-50 px-3 sm:px-6 pb-4 sm:pb-6 pt-8 bg-gradient-to-t from-black/90 via-black/45 to-transparent flex flex-col items-center gap-2.5 pointer-events-none"
-              style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
-            >
-              <div className="text-center pointer-events-none">
-                <p className="font-serif italic text-xs sm:text-sm text-[#FFF8E7] drop-shadow-md">
-                  {activeReel.title}
-                </p>
-                {activeReel.recordedAt && (
-                  <p className="font-sans-clean text-[10px] text-[#FFD700]/85">
-                    {activeReel.recordedAt} • {activeReel.duration}
-                  </p>
-                )}
-              </div>
-
-              <div className="pointer-events-auto flex items-center justify-center gap-2 sm:gap-3">
-                <button
-                  type="button"
-                  onClick={prevReel}
-                  className="inline-flex items-center gap-1 px-3 sm:px-4 py-1.5 rounded-full bg-[#3A0303]/95 hover:bg-[#520508] border border-[#D4AF37] text-[#FFD700] font-sans-clean text-[11px] sm:text-xs font-bold shadow-lg backdrop-blur-md active:scale-95 cursor-pointer"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                  <span>Prev</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={closeModal}
-                  className="inline-flex items-center gap-1 px-3.5 sm:px-4 py-1.5 rounded-full bg-[#580B1A]/95 hover:bg-[#780D23] border border-[#FFD700] text-[#FFF8E7] font-sans-clean text-[11px] sm:text-xs font-bold shadow-lg backdrop-blur-md active:scale-95 cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5 text-[#FFD700]" />
-                  <span>Close Video</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={nextReel}
-                  className="inline-flex items-center gap-1 px-3 sm:px-4 py-1.5 rounded-full royal-gold-button font-sans-clean text-[11px] sm:text-xs font-extrabold shadow-lg active:scale-95 cursor-pointer"
-                >
-                  <span>Next Reel</span>
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Portal Fullscreen Overlay onto document.body so it sits cleanly above all site UI */}
+      {typeof document !== 'undefined' && fullscreenOverlay
+        ? createPortal(fullscreenOverlay, document.body)
+        : null}
     </div>
   );
 }
