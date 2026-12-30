@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { triggerBlessingShower } from '../utils/blessings';
 import {
@@ -14,16 +14,163 @@ import {
   Clock,
   Tv,
   Bell,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
-import { weddingConfig, getYouTubeId, getYouTubeWatchUrl, getYouTubeEmbedUrl } from '../utils/config';
+import { weddingConfig, getYouTubeId, getYouTubeWatchUrl } from '../utils/config';
 
-export default function LiveStream() {
+export default function LiveStream({ isOpened = false, onLiveAudioChange }) {
   const videoId = getYouTubeId(weddingConfig.liveWeddingStreamUrl);
   const [copied, setCopied] = useState(false);
   const [blessingCount, setBlessingCount] = useState(108);
+  const [isStreamMuted, setIsStreamMuted] = useState(true);
+
+  const sectionRef = useRef(null);
+  const ytHostRef = useRef(null);
+  const ytPlayerRef = useRef(null);
+  const ytReadyRef = useRef(false);
+  const isStreamMutedRef = useRef(true);
+
+  useEffect(() => {
+    isStreamMutedRef.current = isStreamMuted;
+  }, [isStreamMuted]);
 
   const youtubeWatchUrl = getYouTubeWatchUrl(weddingConfig.liveWeddingStreamUrl);
-  const youtubeEmbedUrl = getYouTubeEmbedUrl(weddingConfig.liveWeddingStreamUrl, 'autoplay=1&mute=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1');
+
+  // Initialize persistent muted YouTube player once invitation opens (audio OFF, video ON by default)
+  useEffect(() => {
+    if (!isOpened || !weddingConfig.isLiveStreamAvailable || !videoId) return;
+
+    let cancelled = false;
+    let pollTimer = null;
+
+    const initLivePlayer = () => {
+      if (cancelled || !ytHostRef.current || ytPlayerRef.current || !window.YT?.Player) return;
+
+      const mountTarget = document.createElement('div');
+      mountTarget.style.width = '100%';
+      mountTarget.style.height = '100%';
+      ytHostRef.current.innerHTML = '';
+      ytHostRef.current.appendChild(mountTarget);
+
+      ytPlayerRef.current = new window.YT.Player(mountTarget, {
+        width: '100%',
+        height: '100%',
+        videoId,
+        playerVars: {
+          autoplay: 1,
+          mute: 1, // Strictly play video silently by default (no audio)
+          playsinline: 1,
+          rel: 0,
+          modestbranding: 1,
+          loop: 1,
+          playlist: videoId,
+          enablejsapi: 1,
+          origin: typeof window !== 'undefined' ? window.location.origin : '',
+        },
+        events: {
+          onReady: (event) => {
+            if (cancelled) return;
+            ytReadyRef.current = true;
+            try {
+              event.target.mute();
+              event.target.playVideo();
+            } catch (_) {}
+          },
+          onStateChange: (event) => {
+            if (cancelled) return;
+            if (event.data === 1) {
+              try {
+                const mutedNow = Boolean(event.target.isMuted());
+                setIsStreamMuted(mutedNow);
+                onLiveAudioChange?.(!mutedNow);
+              } catch (_) {}
+            }
+          },
+        },
+      });
+    };
+
+    if (!window.YT?.Player) {
+      if (!document.querySelector('script[src*="youtube.com/iframe_api"]')) {
+        const tag = document.createElement('script');
+        tag.src = 'https://www.youtube.com/iframe_api';
+        document.head.appendChild(tag);
+      }
+      pollTimer = setInterval(() => {
+        if (window.YT?.Player) {
+          clearInterval(pollTimer);
+          initLivePlayer();
+        }
+      }, 120);
+    } else {
+      initLivePlayer();
+    }
+
+    return () => {
+      cancelled = true;
+      if (pollTimer) clearInterval(pollTimer);
+      if (ytPlayerRef.current) {
+        try {
+          ytPlayerRef.current.destroy();
+        } catch (_) {}
+        ytPlayerRef.current = null;
+      }
+      ytReadyRef.current = false;
+    };
+  }, [isOpened, videoId]);
+
+  // Keep live video muted by default when scrolling into view; auto-mute if scrolled past
+  useEffect(() => {
+    if (!isOpened || !weddingConfig.isLiveStreamAvailable || !sectionRef.current) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        const inView = Boolean(entry?.isIntersecting);
+
+        if (ytPlayerRef.current && ytReadyRef.current) {
+          try {
+            if (inView) {
+              if (isStreamMutedRef.current) {
+                ytPlayerRef.current.mute();
+              }
+              ytPlayerRef.current.playVideo();
+            } else if (!isStreamMutedRef.current) {
+              // Automatically re-mute live stream if guest scrolls away so background music resumes cleanly
+              ytPlayerRef.current.mute();
+              setIsStreamMuted(true);
+              onLiveAudioChange?.(false);
+            }
+          } catch (_) {}
+        }
+      },
+      { threshold: 0.45 }
+    );
+
+    observer.observe(sectionRef.current);
+    return () => {
+      observer.disconnect();
+      onLiveAudioChange?.(false);
+    };
+  }, [isOpened, onLiveAudioChange]);
+
+  const toggleLiveAudio = () => {
+    const nextMuted = !isStreamMuted;
+    setIsStreamMuted(nextMuted);
+    onLiveAudioChange?.(!nextMuted);
+
+    if (ytPlayerRef.current && ytReadyRef.current) {
+      try {
+        if (nextMuted) {
+          ytPlayerRef.current.mute();
+        } else {
+          ytPlayerRef.current.unMute();
+          ytPlayerRef.current.setVolume(100);
+          ytPlayerRef.current.playVideo();
+        }
+      } catch (_) {}
+    }
+  };
 
   // Real-time countdown to wedding auspicious muhurtham
   const targetDate = new Date('2026-12-19T03:44:00+05:30');
@@ -77,6 +224,7 @@ export default function LiveStream() {
 
   return (
     <section
+      ref={sectionRef}
       id="live"
       className="w-full bg-[#210202] text-[#FFF8E7] relative overflow-hidden flex flex-col items-center justify-center select-none pb-5 sm:pb-6"
     >
@@ -93,14 +241,7 @@ export default function LiveStream() {
         {/* Video Player Fitted Exactly in the Inner Gold Screen Opening */}
         <div className="absolute top-[13.6%] bottom-[20.8%] left-[17.4%] right-[17.4%] rounded-[3px] sm:rounded-lg md:rounded-xl overflow-hidden z-10 bg-black shadow-2xl">
           {weddingConfig.isLiveStreamAvailable ? (
-            <iframe
-              src={youtubeEmbedUrl}
-              title="Vivek & Varshini Wedding Live YouTube Stream"
-              loading="lazy"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-              allowFullScreen
-              className="w-full h-full border-0"
-            />
+            <div ref={ytHostRef} className="w-full h-full bg-black" />
           ) : (
             <div className="relative w-full h-full flex flex-col items-center justify-center text-center p-2 sm:p-4 md:p-6 bg-gradient-to-b from-[#210204] via-[#330408] to-[#120103] overflow-hidden select-none">
               {/* Romantic couple background image with low opacity & soft gradient */}
@@ -180,8 +321,33 @@ export default function LiveStream() {
             </span>
           </div>
 
-          {/* Action Buttons: Watch on YouTube & Share Stream */}
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          {/* Action Buttons: Audio Toggle, Watch on YouTube & Share Stream */}
+          <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
+            {weddingConfig.isLiveStreamAvailable && (
+              <button
+                type="button"
+                onClick={toggleLiveAudio}
+                aria-label={isStreamMuted ? 'Turn on live wedding video audio' : 'Mute live wedding video audio'}
+                className={`inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-full border font-sans-clean text-[10px] sm:text-sm font-bold uppercase tracking-wider shadow-lg transition-all hover:scale-105 cursor-pointer ${
+                  isStreamMuted
+                    ? 'bg-stone-900/90 border-[#D4AF37] text-amber-300 hover:bg-stone-800'
+                    : 'bg-[#FFD700] border-[#FFD700] text-[#2A0305]'
+                }`}
+              >
+                {isStreamMuted ? (
+                  <>
+                    <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400" />
+                    <span>Tap for Audio</span>
+                  </>
+                ) : (
+                  <>
+                    <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                    <span>Audio On</span>
+                  </>
+                )}
+              </button>
+            )}
+
             <a
               href={youtubeWatchUrl}
               target="_blank"

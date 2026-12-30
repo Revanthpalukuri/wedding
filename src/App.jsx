@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { SpeedInsights } from '@vercel/speed-insights/react';
 import EnvelopeGate from './components/EnvelopeGate';
 import Navbar from './components/Navbar';
@@ -22,10 +22,12 @@ export default function App() {
   const [isOpened, setIsOpened] = useState(false);
   const [triggerPop, setTriggerPop] = useState(0);
   const [playingVideos, setPlayingVideos] = useState({});
+  const [isLiveAudioActive, setIsLiveAudioActive] = useState(false);
 
   const isVideoPlaying = Object.values(playingVideos).some(Boolean);
+  const effectiveMusicMuted = isMuted || isVideoPlaying || isLiveAudioActive;
 
-  const handleVideoPlayChange = (videoKey, playing) => {
+  const handleVideoPlayChange = useCallback((videoKey, playing) => {
     if (playing) {
       setIsMuted(true);
     }
@@ -33,7 +35,11 @@ export default function App() {
       ...prev,
       [videoKey]: playing,
     }));
-  };
+  }, []);
+
+  const handleLiveAudioChange = useCallback((active) => {
+    setIsLiveAudioActive(active);
+  }, []);
 
   // Clear any past session storage so Envelope page always appears on fresh load
   useEffect(() => {
@@ -173,7 +179,7 @@ export default function App() {
       <EnvelopeGate onOpen={handleOpenEnvelope} isOpen={isOpened} />
 
       {/* Floating Shehnai/Flute Audio Player (Initialized early, UI shown when opened) */}
-      <MusicPlayer isMuted={isMuted} toggleAudio={toggleAudio} isOpened={isOpened} />
+      <MusicPlayer isMuted={effectiveMusicMuted} toggleAudio={toggleAudio} isOpened={isOpened} />
 
       {/* Main Website Invitation Content - Pre-mounted so images & components load instantly */}
       <div className={isOpened ? 'opacity-100 transition-opacity duration-500' : 'opacity-0 pointer-events-none'}>
@@ -184,7 +190,7 @@ export default function App() {
         <BlessingShower />
 
         {/* Floating Navbar */}
-        <Navbar isMuted={isMuted} toggleAudio={toggleAudio} />
+        <Navbar isMuted={effectiveMusicMuted} toggleAudio={toggleAudio} />
 
         {/* Main Temple Theme Sections */}
         <main>
@@ -195,7 +201,7 @@ export default function App() {
           <OurStory />
           
           {/* Below-the-fold sections */}
-          <LiveStream />
+          <LiveStream isOpened={isOpened} onLiveAudioChange={handleLiveAudioChange} />
           <Gallery onVideoPlayChange={handleVideoPlayChange} />
           <JoinUsInstagram />
           <CountingDaysMagic />
