@@ -23,12 +23,33 @@ const sortedReelPosters = Object.keys(reelPostersMap)
   .sort()
   .map((key) => reelPostersMap[key]);
 
+const sourceFilePosterIdx = {
+  'Enagagement.MOV': 0,
+  'vratam.MOV': 1,
+  'Vratam1.MOV': 2,
+  'Haldi.MOV': 3,
+  'Haldi1.MOV': 4,
+  'Pellikturu.MOV': 5,
+  'Entrance2.MOV': 6,
+  'Entrance1.MOV': 7,
+  'Entrance.MOV': 8,
+  'Marriage1.MOV': 9,
+  'Marriage.MOV': 10,
+  'Reception2.MOV': 11,
+  'Reception1.MOV': 12,
+  'Reception.MOV': 13,
+};
+
 function ReelPosterImage({ reel, index, fallbackUrl }) {
   const [thumbStage, setThumbStage] = useState(0);
   const directVideo = isDirectVideoUrl(reel?.url);
   const youtubeId = !directVideo ? getYouTubeId(reel?.url) : '';
   const hasYouTubeThumb = Boolean(reel?.isAvailable && youtubeId);
-  const localPoster = reel?.poster || sortedReelPosters[index] || fallbackUrl;
+  const mappedIndex =
+    reel?.sourceFile && sourceFilePosterIdx[reel.sourceFile] !== undefined
+      ? sourceFilePosterIdx[reel.sourceFile]
+      : index;
+  const localPoster = reel?.poster || sortedReelPosters[mappedIndex] || fallbackUrl;
 
   const src =
     hasYouTubeThumb && thumbStage === 0
